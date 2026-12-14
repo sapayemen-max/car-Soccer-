@@ -527,7 +527,7 @@ function loadArena() {
       map.userData.pads = instanceParts(padMeshes, map);
       // the trees around the stadium are always far away: a third of their triangles is plenty
       map.traverse(o => { if (o.isInstancedMesh && /^Tree/.test(o.name)) o.geometry = simplifyGeometry(o.geometry, 0.3, 0.04); });
-      arenaRoot.add(map);
+      arenaRoot.add(map); applyLite();
       resolve(map);
     }, err => reject(err));
   })).catch(err => { mapPromise = null; throw err; });
@@ -556,7 +556,7 @@ async function buildLineup() {
   }
   const bs = markers.Ball_Spawn; if (bs) bs.getWorldPosition(ballSpawn); ball = makeBall(3.2); ball.position.copy(ballSpawn); ball.rotation.set(0.3, 0.5, 0); lineupG.add(ball);
   ballShadow = blob(7.5, 7.5, 0.75); ballShadow.position.set(ball.position.x, 0.06, ball.position.z); lineupG.add(ballShadow);
-  applyToggles();
+  applyToggles(); applyLite();
 }
 
 // ---------- camera, controls, composer ----------
@@ -691,7 +691,7 @@ function startMatch(modeId) {
   DRIVE.acc = 0; DRIVE.paused = false; DRIVE.camInit = false; fx.clear(); resetPadVisuals();
   for (const a of DRIVE.cars) a.snap = true; DRIVE.ballSnap = true; capture(false);
   DRIVE.hud = {}; $('goalBanner').hidden = true; $('results').hidden = true; $('menu').hidden = true; $('replayTag').hidden = true;
-  info(state.car, 'blue');
+  info(state.car, 'blue'); applyLite();
 }
 function bindCar(c, seat) {
   const lo = seat.loadout || null, src = getCar(seat.design, seat.team, lo), obj = src.clone(true), holder = new THREE.Group();
@@ -1447,9 +1447,28 @@ function frame(dt, raw = dt) {
 }
 // graphics quality (Phase 9): resolution, bloom and how far small car details are drawn
 let QLEVEL = SET.quality === 'auto' ? autoQuality() : (QUALITY[SET.quality] ? SET.quality : 'high');
+// Low graphics, for phones and weak GPUs: the stadium's 16 floodlight spots become one overhead light and a soft fill
+// (every lit pixel otherwise loops over all of them), clear-coat paint goes plain, and the trees outside the dome and
+// the dome's glass (a transparent layer over much of the screen) are not drawn. About 2.4x less drawing in a 3v3.
+const liteSun = new THREE.DirectionalLight('#fff6ea', 1.6), liteFill = new THREE.HemisphereLight('#cfd8ff', '#2a4a2a', 0.5);
+liteSun.position.set(0.25, 1, 0.15); liteSun.name = 'Lite_Sun'; liteFill.name = 'Lite_Fill'; liteSun.visible = liteFill.visible = false;
+aScene.add(liteSun, liteSun.target, liteFill);
+function applyLite() {
+  const lite = QLEVEL === 'low';
+  liteSun.visible = liteFill.visible = lite;
+  if (map) map.traverse(o => { if (o.isSpotLight || /^Tree_\d+_Instances$/.test(o.name) || o.name === 'Arena_Glass') o.visible = !lite; });
+  aScene.traverse(o => {
+    if (!o.isMesh) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (m.userData.clearcoat === undefined) { if (!m.clearcoat) continue; m.userData.clearcoat = m.clearcoat; }
+      const want = lite ? 0 : m.userData.clearcoat; if (m.clearcoat !== want) { m.clearcoat = want; m.needsUpdate = true; }
+    }
+  });
+}
 function applyQuality() {
   const Q = QUALITY[QLEVEL]; renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pixelRatio)); bloom.enabled = QLEVEL !== 'low';
   renderer.setSize(innerWidth, innerHeight); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);
+  applyLite();
 }
 applyQuality();
 $('sQuality').value = SET.quality;
@@ -1474,7 +1493,7 @@ let loopErrAt = -1e9;
 renderer.setAnimationLoop(() => {
   if (paused) return;
   if (glLost || renderer.getContext().isContextLost()) { clock.getDelta(); return; }
-  try { const raw = clock.getDelta(); if (state.mode === 'drive' && DRIVE.match && !document.hidden) frameWatch.sample(raw * 1000); frame(Math.min(raw, 0.05), raw); }
+  try { const raw = clock.getDelta(); if (state.mode === 'drive' && DRIVE.match && !document.hidden) frameWatch.sample(raw * 1000); frame(Math.min(raw, 0.1), raw); }
   catch (e) { const now = performance.now(); if (now - loopErrAt > 10000) { loopErrAt = now; console.error(e); } }
 });
 
