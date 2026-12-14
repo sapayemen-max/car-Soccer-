@@ -30,7 +30,7 @@ Postgres database: `DATABASE_URL=postgres://user:pass@host/db npm start`. It cre
 | `REQUIRE_VERIFIED` | 1 with mail, else 0 | Ranked needs a confirmed email |
 | `SECURE_COOKIES` | 0 | Mark the login cookie Secure (set 1 behind HTTPS) |
 | `TRUST_PROXY` | 0 | Read the client address and https from `X-Forwarded-For` / `-Proto` (set 1 behind a proxy you control) |
-| `WORKERS` | CPU cores | Match threads; rooms are spread over them |
+| `WORKERS` | CPU cores, at most 4 and what memory allows (about 150 MB each) | Match threads; rooms are spread over them |
 | `MAX_ROOMS` | 400 | Matches at once |
 | `QUEUE_WAIT_MS` | 8000 | Quick match: bots fill empty seats after this |
 | `BOTS` | pro | Bots in quick and private matches: rookie, pro, allstar or learned |

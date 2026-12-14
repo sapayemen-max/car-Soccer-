@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { join, extname, dirname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { availableParallelism } from 'node:os';
+import { availableParallelism, totalmem } from 'node:os';
 import { Worker } from 'node:worker_threads';
 import { WebSocketServer } from 'ws';
 import { MODES } from '../match.js';
@@ -25,7 +25,10 @@ const PORT = +env('PORT', 8080);
 const QUEUE_WAIT_MS = +env('QUEUE_WAIT_MS', 8000);    // quick match: bots fill empty seats after this
 const MAX_ROOMS = +env('MAX_ROOMS', 400);
 const BOTS = ['rookie', 'pro', 'allstar', 'learned'].includes(env('BOTS')) ? env('BOTS') : 'pro';
-const WORKERS = Math.max(1, +env('WORKERS', availableParallelism()));
+// Each match thread holds its own copy of the arena and physics (~120 MB), so the default fits the memory the
+// container is allowed (cgroup limit), not just the host's core count, which on cloud hosts can be dozens.
+const memLimit = Math.min(process.constrainedMemory?.() || Infinity, totalmem());
+const WORKERS = Math.max(1, +env('WORKERS', Math.min(availableParallelism(), 4, Math.floor((memLimit - 200e6) / 150e6))));
 const RANKED_MINUTES = +env('RANKED_MINUTES', 5);
 const PUBLIC_URL = env('PUBLIC_URL', '').replace(/\/+$/, '');
 const ONLINE_MODES = ['duel', 'doubles', 'standard'];
