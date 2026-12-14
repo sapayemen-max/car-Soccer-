@@ -22,9 +22,11 @@
     "review": "node tools/review.mjs",
     "load-test": "node tools/load-test.mjs",
     "test:accounts": "node tools/test-accounts.mjs",
-    "build:www": "node tools/build-www.mjs"
+    "build:www": "node tools/build-www.mjs",
+    "build:playgama": "node tools/build-playgama.mjs"
   },
   "devDependencies": {
+    "@playgama/bridge": "^2.5.3",
     "embedded-postgres": "^19.0.0-beta.20"
   }
 }
