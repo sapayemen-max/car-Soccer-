@@ -38,7 +38,7 @@
   function msg(m) { try { if (ok) B.platform.sendMessage(m); } catch (e) { } }
 
   var PG = window.PG = {
-    store: store, paused: false, touch: false, language: 'en',
+    store: store, paused: false, redraw: false, touch: false, language: 'en',
     offline: Promise.resolve(),
     progress: function (p) { try { if (ok) B.setGameLoadingProgress(p); } catch (e) { } },
     attachSound: function (s) {
@@ -74,7 +74,12 @@
       } catch (e) { }
     }
     if (PG.touch) document.documentElement.classList.add('pg-touch');
-    document.addEventListener('visibilitychange', function () { setPaused('hidden', document.hidden); });
+    document.addEventListener('visibilitychange', function () { setPaused('hidden', document.hidden); PG.redraw = true; });
+    addEventListener('resize', function () { PG.redraw = true; });
+    // an ad covers the page: if the player can click or press keys in the game, no ad is open any more, even if
+    // its closing was never reported, so the game does not stay frozen
+    var unstick = function () { if (!document.hidden && (why.ad || why.platform)) { delete why.ad; delete why.platform; setPaused('ad', false); } };
+    addEventListener('pointerdown', unstick, true); addEventListener('keydown', unstick, true);
     addEventListener('pagehide', flush);
     userMuted = store.getItem('carsoccer.muted') === '1';
     var mb = document.getElementById('pgMute');
@@ -91,7 +96,8 @@
     });
   }
 
-  var init = B && B.initialize ? B.initialize() : Promise.reject(new Error('no bridge'));
+  // the Bridge gets 10 seconds to start; past that the game starts without it rather than staying on a blank page
+  var init = B && B.initialize ? Promise.race([B.initialize(), new Promise(function (r, j) { setTimeout(function () { j(new Error('bridge timeout')); }, 10000); })]) : Promise.reject(new Error('no bridge'));
   init.then(function () { ok = true; PG.progress(10); return B.storage.get(KEYS); })
     .then(function (vals) { if (vals) KEYS.forEach(function (k, i) { if (vals[i] != null) data[k] = typeof vals[i] === 'string' ? vals[i] : JSON.stringify(vals[i]); }); })
     .catch(function () { })

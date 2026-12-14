@@ -306,6 +306,10 @@ body.driving #panel{max-height:calc(100vh - 200px);overflow:auto}
 </div>
 <div id="busy" class="hud"><div id="busyText">Building car…</div><div class="bar" id="busyBarWrap"><i id="busyBar"></i></div></div>
 <div id="err" class="hud"></div>
+<div id="glLost" class="over" hidden><div class="card" role="alertdialog" aria-labelledby="glLostTitle">
+  <h2 id="glLostTitle">Graphics stopped</h2><p>Your device reset the graphics, so the picture cannot be drawn. Reload to carry on: your car and settings are kept.</p>
+  <div class="row"><button id="glReload">Reload</button></div>
+</div></div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -337,6 +341,17 @@ renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 view.appendChild(renderer.domElement);
+// the device can take the GPU back (low memory, a driver reset, a long time in the background). The browser usually
+// gives it back and three.js rebuilds what it drew; the environment maps are redrawn here. If it is not back soon,
+// say so and offer a reload instead of leaving a black screen.
+let glLostTimer = 0;
+renderer.domElement.addEventListener('webglcontextlost', () => { clearTimeout(glLostTimer); glLostTimer = setTimeout(() => { $('glLost').hidden = false; }, 5000); });
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  clearTimeout(glLostTimer); $('glLost').hidden = true;
+  for (const [sc, make] of [[gScene, studioEnv], [aScene, nightEnv]]) { const old = sc.environment; sc.environment = make(); if (old) old.dispose(); }
+  fit();
+});
+$('glReload').onclick = () => location.reload();
 
 const state = { mode: 'garage', car: 0, team: 'blue', hit: false, boost: false, spin: false, turn: true };
 const busy = (text, frac) => { $('busy').style.display = text ? 'block' : 'none'; if (text) $('busyText').textContent = text; $('busyBarWrap').style.display = frac == null ? 'none' : 'block'; if (frac != null) $('busyBar').style.width = (frac * 100).toFixed(1) + '%'; };

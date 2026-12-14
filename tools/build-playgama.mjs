@@ -59,7 +59,10 @@ game = patch(game, "$('rModes').onclick = () => { $('results').hidden = true; sh
 game = patch(game, "$('mExit').onclick = () => setMode('arena');", "$('mExit').onclick = () => { setMode('arena'); PG.ad('menu'); };");
 game = patch(game, "startMatch(b.dataset.mode); });", "startMatch(b.dataset.mode); PG.levelStarted(b.dataset.mode); });");
 // pause hooks for the platform: stop the frame loop and the physics
-game = patch(game, 'renderer.setAnimationLoop(() => { if (paused) return;', 'renderer.setAnimationLoop(() => { if (paused || PG.paused) { clock.getDelta(); return; }');
+// while paused nothing moves, but a resize or a turn of the phone clears the canvas: draw the frozen scene again then
+game = patch(game, 'renderer.setAnimationLoop(() => { if (paused) return;', "renderer.setAnimationLoop(() => { if (paused) return; if (PG.paused) { clock.getDelta(); if (PG.redraw) { PG.redraw = false; if (state.mode === 'garage') renderer.render(gScene, camera); else composer.render(0); } return; }");
+// a start that fails shows its message instead of a page that stays hidden
+game = patch(game, "const fail = msg => { const e = $('err');", "const fail = msg => { document.documentElement.classList.remove('pg-boot'); const e = $('err');");
 // ready: the first car is on screen and can be played with
 game = patch(game, 'showGarageCar().then(() => setMode(start, false))', 'PG.progress(80); showGarageCar().then(() => setMode(start, false)).then(() => PG.ready())');
 game = patch(game, "'Pick a mode in the menu (Esc).", "'Pick a mode in the menu (P).");
