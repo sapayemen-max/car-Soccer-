@@ -5,7 +5,7 @@ import { mkdirSync, copyFileSync, readFileSync, writeFileSync, rmSync, existsSyn
 const root = new URL('..', import.meta.url).pathname, out = root + 'www/', server = (process.env.GAME_SERVER || '').replace(/\/+$/, '');
 if (!/^https:\/\//.test(server)) { console.error('Set GAME_SERVER to your server\'s https address, e.g. GAME_SERVER=https://play.example.com'); process.exit(2); }
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
-for (const f of ['carFactory.js', 'sim.js', 'match.js', 'bots.js', 'brain.js', 'bot-policy.json', 'loadout.js', 'fx.js', 'audio.js', 'net.js', 'netclient.js', 'perf.js', 'meridian-dome.glb', 'icon-192.png', 'icon-512.png', 'privacy.html', 'terms.html']) copyFileSync(root + f, out + f);
+for (const f of ['carFactory.js', 'sim.js', 'match.js', 'bots.js', 'brain.js', 'bot-policy.json', 'loadout.js', 'fx.js', 'audio.js', 'net.js', 'netclient.js', 'perf.js', 'meridian-dome.glb', 'meridian-dome-lite.glb', 'icon-192.png', 'icon-512.png', 'privacy.html', 'terms.html']) copyFileSync(root + f, out + f);
 // the libraries go inside the app (no network needed to start): every module the page imports, followed through its imports
 const LIBS = [['https://cdn.jsdelivr.net/npm/three@0.170.0/build/', 'node_modules/three/build/', 'lib/three/build/'], ['https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/', 'node_modules/three/examples/jsm/', 'lib/three/examples/jsm/'],
   ['https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/', 'node_modules/@dimforge/rapier3d-compat/dist/', 'lib/rapier/'], ['https://cdn.jsdelivr.net/npm/meshoptimizer@1.3.0/', 'node_modules/meshoptimizer/', 'lib/meshoptimizer/']];

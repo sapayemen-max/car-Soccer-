@@ -1,7 +1,7 @@
 // sw.js: makes the game installable and quick to reopen. Game files and libraries are kept after the first visit,
 // so a returning player starts at once and offline play (bots, training, free play) works without a connection.
 // The page itself is checked online first, so an update shows on the next visit; accounts and play are never cached.
-const VERSION = 'car-soccer-v10';
+const VERSION = 'car-soccer-v11';
 const CORE = ['./', 'index.html', 'carFactory.js', 'sim.js', 'match.js', 'bots.js', 'brain.js', 'loadout.js', 'fx.js', 'audio.js', 'net.js', 'netclient.js', 'perf.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

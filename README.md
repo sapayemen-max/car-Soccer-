@@ -51,6 +51,7 @@ One process holds many matches; each 3v3 room uses about 22 KB/s per player.
 |---|---|
 | index.html | the game page (garage, arena, play, online) |
 | carFactory.js, meridian-dome.glb | the supplied cars and map, unchanged |
+| meridian-dome-lite.glb | the same map with textures at most 1024 px, for phones and tablets (iPad and iPhone browsers crash on the full one); same geometry and collision data. Made with `npx @gltf-transform/cli resize meridian-dome.glb meridian-dome-lite.glb --width 1024 --height 1024 --vertex-layout separate` |
 | sim.js | physics: cars, ball, pads, goals; runs the same in the browser and on the server |
 | match.js | the match: countdown, kickoff, clock, goals, replay, overtime, results, modes, training pack |
 | bots.js | the scripted bot (Rookie, Pro, All-Star): predicts the ball, picks shots, clears, saves, rotates, kickoffs |

@@ -417,9 +417,12 @@ let SERVER = null;
 // the phone app sets GAME_SERVER (its page is bundled, the server is elsewhere); on the web the page's own origin is the server
 const BASE = (typeof window.GAME_SERVER === 'string' && /^https:\/\//.test(window.GAME_SERVER)) ? window.GAME_SERVER : '';
 const apiUrl = p => BASE ? BASE + '/' + p : p;
+// phones and tablets get the same map with textures at most 1024 px: the full one needs ~470 MB of texture memory,
+// more than iPad and iPhone browsers allow a tab (the tab crashes); the collision data is identical
+const LITE_MAP = matchMedia('(pointer: coarse)').matches;
 const serverCheck = (async () => {
   try { const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 2500); const r = await fetch(apiUrl('api/info'), { signal: ctl.signal, cache: 'no-store' }); clearTimeout(to);
-    if (r.ok && (r.headers.get('content-type') || '').includes('json')) { const j = await r.json(); if (j && j.game === 'car-soccer') { SERVER = j; MAP_URL = j.map; try { localStorage.setItem('carsoccer.map', j.map); } catch (e) { } } } } catch (e) { }
+    if (r.ok && (r.headers.get('content-type') || '').includes('json')) { const j = await r.json(); if (j && j.game === 'car-soccer') { SERVER = j; MAP_URL = (LITE_MAP && j.mapLite) || j.map; try { localStorage.setItem('carsoccer.map', MAP_URL); } catch (e) { } } } } catch (e) { }
   // offline, an installed copy uses the map name its server gave last time (the saved copy answers for it)
   if (!SERVER && !BASE) { try { const m = localStorage.getItem('carsoccer.map'); if (m && /^[\w.-]+\.glb$/.test(m)) MAP_URL = m; } catch (e) { } }
 })();

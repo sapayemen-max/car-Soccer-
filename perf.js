@@ -228,7 +228,7 @@ export const QUALITY = {
 // a first guess for this device; the frame-time watcher below moves it down if frames run long
 export function autoQuality() {
   const coarse = matchMedia('(pointer: coarse)').matches, mem = navigator.deviceMemory || 8, cores = navigator.hardwareConcurrency || 4;
-  if (coarse && (mem <= 4 || cores <= 6)) return 'low';
+  if (coarse && (mem <= 2 || cores <= 2)) return 'low'; // touch devices load the lighter map, so most can start at medium; slow frames still step it down
   if (coarse || mem <= 4) return 'medium';
   return 'high';
 }

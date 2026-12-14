@@ -40,7 +40,7 @@ function originOk(req) {
   try { const u = new URL(o); return u.host === req.headers.host || (PUBLIC_URL && u.host === new URL(PUBLIC_URL).host); } catch (e) { return false; }
 }
 const PUBLIC = new Set(['index.html', 'carFactory.js', 'sim.js', 'match.js', 'bots.js', 'brain.js', 'bot-policy.json', 'loadout.js', 'fx.js', 'audio.js', 'net.js', 'netclient.js', 'perf.js',
-  'meridian-dome.glb', 'manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'privacy.html', 'terms.html']);
+  'meridian-dome.glb', 'meridian-dome-lite.glb', 'manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'privacy.html', 'terms.html']);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.glb': 'model/gltf-binary', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
@@ -104,7 +104,7 @@ const http = createServer(async (req, res) => {
     res.setHeader('access-control-allow-origin', origin); res.setHeader('access-control-allow-credentials', 'true'); res.setHeader('vary', 'origin');
     if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-methods': 'GET, POST, PUT', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600' }); return res.end(); }
   }
-  if (url.pathname === '/api/info') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify({ game: 'car-soccer', map: 'meridian-dome.glb', modes: ONLINE_MODES, ranked: db ? RANKED_MODES : [], accounts: !!db, requireVerified: REQUIRE_VERIFIED, players: clients.size, rooms: roomCount() })); }
+  if (url.pathname === '/api/info') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify({ game: 'car-soccer', map: 'meridian-dome.glb', mapLite: 'meridian-dome-lite.glb', modes: ONLINE_MODES, ranked: db ? RANKED_MODES : [], accounts: !!db, requireVerified: REQUIRE_VERIFIED, players: clients.size, rooms: roomCount() })); }
   if (url.pathname.startsWith('/api/')) {
     if (api && await api.handle(req, res, url)) return;
     res.writeHead(404, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ error: db ? 'Not found.' : 'Accounts are off on this server.' }));
