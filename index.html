@@ -1,0 +1,1467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Car soccer: play, arena and garage</title>
+<meta name="claude:search" content="A 3D car-soccer prototype. Spin four original cars (Kestrel, Arrowhead, Bastion, Thunderclap) in the garage, see them lined up for a 2v2 kickoff in the Meridian Dome night stadium, then drive one: a 120 Hz physics car with boost, jumps, dodges, air control and wall driving, a bouncing ball you can shoot into either goal, 34 boost pads and demolitions, on keyboard, gamepad or touch.">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","@dimforge/rapier3d-compat":"https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs","meshoptimizer/":"https://cdn.jsdelivr.net/npm/meshoptimizer@1.3.0/"}}</script>
+<style>
+:root{color-scheme:dark;--panel:rgba(12,15,22,.8);--line:rgba(255,255,255,.1);--ink:#eef1f6;--muted:#9aa3b2;--blue:#1d5bff;--orange:#ff6a10}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#07080b;color:var(--ink);font:15px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#view{position:fixed;inset:0}canvas{display:block;outline:none}
+.hud{position:fixed;z-index:2}
+button{font:inherit;font-size:14px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:40px;cursor:pointer}
+button:hover{border-color:rgba(160,172,190,.55)}button:focus-visible{outline:2px solid #8fb6ff;outline-offset:2px}
+button[aria-pressed=true]{background:rgba(140,155,180,.24);border-color:rgba(160,172,190,.7)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="view"></div>
+
+<style>
+#tabs{top:16px;left:50%;transform:translateX(-50%);display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;backdrop-filter:blur(10px)}
+#tabs button{border:0;min-width:96px;font-weight:700}
+#title{top:20px;left:22px;pointer-events:none;max-width:40vw;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 14px rgba(0,0,0,.55)}
+#title .k{font-size:13px;color:#c9d0dc}
+#title h1{margin:2px 0 0;font-size:32px;line-height:1.05;font-weight:800}
+#title .role{font-size:14px;color:var(--muted);margin-top:4px}
+</style>
+<div id="tabs" class="hud" role="tablist"><button id="tGarage" role="tab" aria-pressed="true">Garage</button><button id="tArena" role="tab" aria-pressed="false">Arena</button><button id="tDrive" role="tab" aria-pressed="false">Drive</button></div>
+<div id="title" class="hud"><div class="k" id="where">Garage</div><h1 id="name">Kestrel</h1><div class="role" id="role"></div></div>
+
+<style>
+#panel{top:16px;right:16px;width:300px;max-height:calc(100vh - 32px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;backdrop-filter:blur(10px)}
+#panel p{margin:0 0 12px;font-size:13px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:7px 4px;text-align:center}
+.stat b{display:block;font-size:17px;font-variant-numeric:tabular-nums}.stat span{font-size:11px;color:var(--muted)}
+.meta{font-size:12px;color:var(--muted);margin-bottom:12px;display:flex;justify-content:space-between;gap:8px}
+.row{display:flex;gap:6px;margin-bottom:8px}.row button{flex:1}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#teamBlue[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+#teamOrange[aria-pressed=true]{background:var(--orange);border-color:var(--orange);color:#fff}
+#custom{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+#custom .lbl{font-size:12px;color:var(--muted);margin:8px 0 5px;display:flex;justify-content:space-between}
+.sw{display:flex;flex-wrap:wrap;gap:5px}
+.sw button{width:26px;height:26px;min-height:0;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.18);flex:0 0 auto}
+.sw button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.sw button.team{width:auto;border-radius:13px;padding:0 9px;font-size:11px;background:#1a1f2a}
+.rims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.rims button{font-size:12px;padding:6px 4px;min-height:32px}
+.rims button[aria-pressed=true],.seg button[aria-pressed=true]{border-color:#fff;background:rgba(255,255,255,.14)}
+#cNum{width:64px;font:inherit;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:5px 7px}
+#cSaved{font-size:12px;color:var(--muted);margin-top:8px;min-height:1.2em}
+#acct .row button,#resetBox .row button{flex:1}
+#acct .linkb{background:none;border:none;color:#8fc4ff;text-decoration:underline;padding:4px;min-height:0;flex:0 0 auto}
+#aWho{font-size:14px;margin:4px 0 8px}#aWho small{color:var(--muted)}
+.seg{display:flex;gap:6px;margin-bottom:8px}.seg button{flex:1}
+#board{font-size:13px;margin:6px 0 10px}#board table{width:100%;border-collapse:collapse}#board td{padding:3px 4px;border-bottom:1px solid rgba(255,255,255,.05)}#board td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#aRecent{font-size:12px;color:var(--muted);margin:4px 0 8px}
+#aMsg{min-height:1.3em}
+.note{font-size:12px;color:var(--muted);margin:2px 0 8px}
+#resRating{font-size:15px;margin:4px 0 8px}
+.rep{font-size:11px;min-height:0;padding:2px 7px;margin-left:6px}
+#repBox{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;margin-bottom:8px}#repBox select{font:inherit;color:var(--ink);background:#1a1f2a;border:1px solid var(--line);border-radius:8px;padding:5px}
+#cams{margin-top:10px}#cams .lbl,#lineup .lbl{font-size:12px;color:var(--muted);margin:2px 0 6px}
+#lineup{font-size:13px;margin-top:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}
+#lineup .lbl{grid-column:1/-1}
+#lineup .b{color:#7fb2ff}#lineup .o{color:#ffb27a}
+#drive .grid{margin-bottom:10px}
+body.driving #panel{max-height:calc(100vh - 200px);overflow:auto}
+#ctlBox summary{cursor:pointer;font-size:12px;color:var(--muted);margin-bottom:6px}
+.ctl{width:100%;border-collapse:collapse;font-size:12px}
+#setBox{margin-bottom:8px}#setBox summary{cursor:pointer;font-size:12px;color:var(--muted);margin-bottom:6px}
+.sets{display:grid;gap:6px}.sets label{font-size:12px;color:var(--muted);display:grid;grid-template-columns:1fr auto;gap:2px 8px}
+.sets output{color:var(--ink);font-variant-numeric:tabular-nums}.sets input{grid-column:1/-1;width:100%;accent-color:#8fb6ff;min-height:24px}
+.ctl th{text-align:left;font-weight:600;color:var(--muted);padding:0 4px 4px 0;border-bottom:1px solid var(--line)}
+.ctl td{padding:4px 4px 4px 0;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:top}
+.ctl td:first-child{color:var(--muted)}
+.keys{margin-top:10px;font-size:12px;color:var(--muted)}
+</style>
+<div id="panel" class="hud">
+  <p id="blurb"></p>
+  <div class="stats"><div class="stat"><b id="hL">-</b><span>Length</span></div><div class="stat"><b id="hW">-</b><span>Width</span></div><div class="stat"><b id="hH">-</b><span>Height</span></div></div>
+  <div class="meta"><span>Hitbox in meters</span><span id="tris"></span></div>
+  <div class="row" id="teamRow"><button id="teamBlue" aria-pressed="true">Blue team</button><button id="teamOrange" aria-pressed="false">Orange team</button></div>
+  <div class="grid">
+    <button id="tHit" aria-pressed="false">Hitbox</button>
+    <button id="tBoost" aria-pressed="false">Boost</button>
+    <button id="tSpin" aria-pressed="false">Drive wheels</button>
+    <button id="tRot" aria-pressed="true">Turntable</button>
+  </div>
+  <div id="custom">
+    <div class="lbl"><span>Paint</span><span id="cPaintName"></span></div><div class="sw" id="cPaint"></div>
+    <div class="lbl"><span>Accent</span></div><div class="sw" id="cAccent"></div>
+    <div class="lbl"><span>Brake calipers</span></div><div class="sw" id="cCaliper"></div>
+    <div class="lbl"><span>Boost</span></div><div class="sw" id="cBoost"></div>
+    <div class="lbl"><span>Rims</span></div><div class="rims" id="cRim"></div>
+    <div class="lbl"><label for="cNum">Race number</label><span><input id="cNum" type="number" min="0" max="99" placeholder="Stock" inputmode="numeric"></span></div>
+    <div id="cSaved" role="status"></div>
+  </div>
+  <div id="cams" hidden>
+    <div class="lbl">Camera</div>
+    <div class="grid">
+      <button data-cam="broadcast">Broadcast</button><button data-cam="kickoff">Kickoff</button>
+      <button data-cam="goal">Goal</button><button data-cam="stadium">Stadium</button>
+    </div>
+  </div>
+  <div id="lineup" hidden>
+    <div class="lbl">2v2 kickoff on the map's own spawn markers</div>
+    <span class="b">Blue: Kestrel</span><span class="b">Blue: Arrowhead</span>
+    <span class="o">Orange: Bastion</span><span class="o">Orange: Thunderclap</span>
+  </div>
+  <div id="drive" hidden>
+    <div class="grid">
+      <button id="tMenu">Menu (Esc)</button>
+      <button id="tBall" aria-pressed="true">Ball cam</button>
+      <button id="tInf" aria-pressed="false" hidden>Unlimited boost</button>
+      <button id="tReset" hidden>Reset ball</button>
+    </div>
+    <details id="setBox"><summary>Camera and sound</summary>
+      <div class="sets">
+        <label>Field of view <output id="oFov"></output><input type="range" id="sFov" min="90" max="110" step="1"></label>
+        <label>Distance <output id="oDist"></output><input type="range" id="sDist" min="180" max="400" step="5"></label>
+        <label>Height <output id="oHeight"></output><input type="range" id="sHeight" min="40" max="160" step="5"></label>
+        <label>Angle <output id="oAngle"></output><input type="range" id="sAngle" min="-15" max="0" step="1"></label>
+        <label>Stiffness <output id="oStiff"></output><input type="range" id="sStiff" min="0" max="1" step="0.05"></label>
+        <label>Swivel speed <output id="oSwivel"></output><input type="range" id="sSwivel" min="1" max="10" step="0.5"></label>
+        <label>Volume <output id="oVol"></output><input type="range" id="sVol" min="0" max="1" step="0.05"></label>
+        <label>Graphics <select id="sQuality"><option value="auto">Auto (adjusts to this device)</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low: fastest</option></select></label>
+        <button id="sReset">Default settings</button>
+      </div>
+    </details>
+    <details id="ctlBox"><summary>Controls</summary>
+    <table class="ctl">
+      <thead><tr><th>Action</th><th>Keyboard</th><th>Gamepad</th></tr></thead>
+      <tbody>
+        <tr><td>Throttle, reverse</td><td>W / S</td><td>RT / LT</td></tr>
+        <tr><td>Steer, air yaw</td><td>A / D</td><td>Left stick</td></tr>
+        <tr><td>Air pitch</td><td>W / S</td><td>Left stick</td></tr>
+        <tr><td>Jump, flip</td><td>Space, right click</td><td>A</td></tr>
+        <tr><td>Boost</td><td>B, left click</td><td>B</td></tr>
+        <tr><td>Powerslide, air roll</td><td>Shift</td><td>X</td></tr>
+        <tr><td>Roll left / right</td><td>Q / E</td><td>LB / RB</td></tr>
+        <tr><td>Ball cam</td><td>C or Tab</td><td>Y</td></tr>
+        <tr><td>Menu, pause</td><td>Esc</td><td>Start</td></tr>
+        <tr><td>Skip replay</td><td>Space</td><td>A</td></tr>
+        <tr><td>Reset ball (free play, training)</td><td>R</td><td>Back</td></tr>
+      </tbody>
+    </table>
+    </details>
+    <div class="keys" id="padState">No gamepad found yet. Press any button on one to connect it.</div>
+  </div>
+  <div class="keys" id="keys">Drag to orbit, scroll to zoom. Keys: 1 to 4 cars, T team, H hitbox, B boost, G garage, A arena.</div>
+</div>
+
+<style>
+#cars{bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px;backdrop-filter:blur(10px)}
+#cars button{min-width:150px;text-align:left;padding:9px 13px;border-radius:11px}
+#cars button b{display:block;font-size:15px}#cars button span{font-size:12px;color:var(--muted)}
+#busy{top:50%;left:50%;transform:translate(-50%,-50%);font-size:14px;color:var(--ink);background:var(--panel);border:1px solid var(--line);padding:14px 18px;border-radius:12px;min-width:260px;text-align:center;display:none}
+#busy .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.12);margin-top:10px;overflow:hidden}
+#busy .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--orange))}
+#err{top:50%;left:50%;transform:translate(-50%,-50%);max-width:440px;background:var(--panel);border:1px solid #ff6a6a;padding:14px 18px;border-radius:12px;display:none}
+@media (max-width:860px){
+  #panel{top:auto;bottom:96px;left:8px;right:8px;width:auto;padding:10px}
+  #panel p,.keys,.stats,.meta,#lineup{display:none}
+  .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #cars{left:8px;right:8px;transform:none;overflow-x:auto;bottom:8px}
+  #cars button{min-width:120px}
+  #title{top:68px;left:12px}#title h1{font-size:24px}
+}
+</style>
+<div id="cars" class="hud"></div>
+<style>
+#dhud{right:22px;bottom:20px;display:flex;align-items:flex-end;gap:16px;pointer-events:none}
+@media (max-width:1180px){#dhud{bottom:96px}}
+#speedo{text-align:right;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 12px rgba(0,0,0,.6)}
+#speedo b{display:block;font-size:36px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+#speedo span{font-size:12px;color:#c9d0dc}
+#ss{font-size:11px;font-weight:800;letter-spacing:.08em;color:#fff;background:linear-gradient(90deg,var(--blue),var(--orange));border-radius:6px;padding:2px 7px;margin-top:6px;display:inline-block;visibility:hidden}
+#boostRing{width:116px;height:116px;position:relative;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
+#boostRing svg{width:100%;height:100%;transform:rotate(-90deg)}
+#boostRing .num{position:absolute;inset:0;display:grid;place-items:center;font-size:34px;font-weight:800;font-variant-numeric:tabular-nums}
+#boostRing .lbl{position:absolute;left:0;right:0;bottom:24px;text-align:center;font-size:11px;color:#c9d0dc;letter-spacing:.06em}
+#dmini{display:flex;gap:6px}
+#dmini button{min-height:38px;padding:7px 10px;font-size:13px;background:var(--panel);backdrop-filter:blur(10px)}
+#hint{top:70px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;pointer-events:none;transition:opacity .5s}
+#touch{inset:0;pointer-events:none;z-index:3}
+#stickZone{position:absolute;left:0;bottom:0;width:48%;height:62%;pointer-events:auto;touch-action:none}
+#stickBase{position:absolute;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;border:2px solid rgba(255,255,255,.28);background:rgba(10,14,22,.35);left:90px;top:calc(100% - 120px)}
+#stickKnob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(235,240,250,.75)}
+#tbtns{position:absolute;right:14px;bottom:18px;width:236px;height:236px;pointer-events:none}
+#tbtns button{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;font-weight:800;font-size:13px;background:rgba(10,14,22,.5);border:2px solid rgba(255,255,255,.3);padding:0;user-select:none;-webkit-user-select:none}
+#tbtns button.on{background:rgba(160,180,210,.55)}
+#bJump{width:96px;height:96px;right:0;bottom:0}
+#bBoost{width:84px;height:84px;right:104px;bottom:6px;border-color:rgba(255,150,70,.7)!important}
+#bDrift{width:72px;height:72px;right:14px;bottom:106px}
+#dmini{top:64px;left:8px}
+@media (max-width:860px) and (max-aspect-ratio:1/1){#dhud{top:112px!important}}
+@media (max-width:860px),(pointer:coarse){#dhud{top:64px;bottom:auto;right:12px}#boostRing{width:84px;height:84px}#boostRing .num{font-size:24px}#boostRing .lbl{bottom:15px;font-size:10px}#speedo b{font-size:24px}}
+</style>
+<div id="dhud" class="hud" hidden>
+  <div id="speedo"><b id="spd">0</b><span>km/h</span><br><span id="ss">SUPERSONIC</span></div>
+  <div id="boostRing" role="img" aria-label="Boost">
+    <svg viewBox="0 0 100 100"><defs><linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd23a"/><stop offset="1" stop-color="#ff5a10"/></linearGradient></defs><circle cx="50" cy="50" r="42" fill="rgba(8,10,16,.55)" stroke="rgba(255,255,255,.14)" stroke-width="8"/><circle id="bArc" cx="50" cy="50" r="42" fill="none" stroke="url(#bg1)" stroke-width="8" stroke-linecap="round" pathLength="100" stroke-dasharray="100 100"/></svg>
+    <div class="num" id="bNum">100</div><div class="lbl">BOOST</div>
+  </div>
+</div>
+<div id="dmini" class="hud" hidden><button id="mBall" aria-pressed="true">Ball cam</button><button id="mMenu">Menu</button></div>
+<style>
+#score{top:68px;left:50%;transform:translateX(-50%);display:flex;border-radius:10px;overflow:hidden;border:1px solid var(--line);font-weight:800;font-size:20px;font-variant-numeric:tabular-nums;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+#score span{padding:3px 14px;min-width:44px;text-align:center}#score .b{background:var(--blue)}#score .o{background:var(--orange)}#score .sep{background:rgba(12,15,22,.85);padding:3px 8px;min-width:0;color:var(--muted);font-weight:600;font-size:13px;display:grid;place-items:center}
+#goalBanner{top:max(22%,124px);left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;width:max-content;max-width:94vw}
+#goalBanner b{display:block;font-size:clamp(34px,min(9vw,12vh),84px);font-weight:900;line-height:1;letter-spacing:.01em;text-shadow:0 4px 26px rgba(0,0,0,.65),0 0 2px rgba(0,0,0,.8)}
+#goalBanner span{display:inline-block;margin-top:10px;font-size:15px;background:rgba(12,15,22,.85);border:1px solid var(--line);padding:6px 12px;border-radius:9px}
+@media (max-width:860px) and (max-aspect-ratio:1/1){#score{top:160px}}
+</style>
+<div id="score" class="hud" hidden><span class="b" id="sB">0</span><span class="sep" id="sClock">5:00</span><span class="o" id="sO">0</span></div>
+<style>
+#count{top:38%;left:50%;transform:translate(-50%,-50%);font-size:clamp(64px,14vw,150px);font-weight:900;color:#fff;text-shadow:0 6px 30px rgba(0,0,0,.7);pointer-events:none;font-variant-numeric:tabular-nums}
+#feed{top:116px;left:50%;transform:translateX(-50%);display:grid;gap:4px;justify-items:center;pointer-events:none}
+#feed div{font-size:13px;background:rgba(12,15,22,.85);border:1px solid var(--line);padding:4px 10px;border-radius:8px;transition:opacity .4s}
+#replayTag{top:116px;left:22px;font-weight:800;letter-spacing:.04em;background:#d8263a;color:#fff;padding:4px 10px;border-radius:6px;pointer-events:none}
+#replayTag span{font-weight:500;letter-spacing:0;margin-left:8px;opacity:.85}
+.over{position:fixed;inset:0;z-index:4;display:grid;place-items:center;background:rgba(5,7,12,.55);backdrop-filter:blur(3px);padding:16px}
+.card{background:rgba(14,17,25,.96);border:1px solid var(--line);border-radius:16px;padding:20px;width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto}
+.card h2{margin:0 0 4px;font-size:26px;line-height:1.1}.card p{margin:0 0 14px;color:var(--muted);font-size:14px}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+.modes button{text-align:left;padding:12px;border-radius:12px;min-height:64px}.modes b{display:block;font-size:16px}.modes span{font-size:12px;color:var(--muted)}
+.card .row{margin-top:8px}
+#resTable{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0 14px;font-variant-numeric:tabular-nums}
+#resTable th{text-align:right;color:var(--muted);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line)}#resTable th:first-child,#resTable td:first-child{text-align:left}
+#resTable td{text-align:right;padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.05)}
+#resTable tr.b td:first-child{color:#7fb2ff}#resTable tr.o td:first-child{color:#ffb27a}#resTable tr.me td{font-weight:700}
+.sub{margin:6px 0 8px;font-size:15px}.orow{display:flex;gap:8px;align-items:end;margin-bottom:10px;flex-wrap:wrap}.orow label{display:grid;gap:4px;font-size:12px;color:var(--muted);flex:1;min-width:180px}
+.orow select{font:inherit;font-size:16px;color:var(--ink);background:#1a1f2a;border:1px solid var(--line);border-radius:10px;padding:8px;min-height:40px}
+.orow input{font:inherit;font-size:16px;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:40px}
+#oStatus{min-height:1.4em;color:var(--ink)}
+.mvp{font-size:11px;background:#ffd23a;color:#1a1300;border-radius:5px;padding:1px 5px;margin-left:6px;font-weight:800}
+@media (max-width:860px){#feed{top:110px}#replayTag{top:110px;left:8px}}
+</style>
+<div id="count" class="hud" hidden></div>
+<div id="feed" class="hud"></div>
+<div id="replayTag" class="hud" hidden>REPLAY<span>Space, A or tap Jump to skip</span></div>
+<div id="menu" class="over" hidden><div class="card" role="dialog" aria-labelledby="menuTitle">
+  <h2 id="menuTitle">Play</h2>
+  <p id="menuSub">Pick a mode. You drive the car selected in the car bar, on the blue team; bots fill the other seats.</p>
+  <div class="orow"><label>Bots <select id="mBots"><option value="rookie">Rookie: slow to react, no aerials</option><option value="pro">Pro: rotates, shoots, saves</option><option value="allstar">All-Star: fast and accurate</option><option value="learned">Learning bot: trained by self-play (opponents)</option></select></label></div>
+  <p id="mBotsNote" class="sub" style="font-size:13px;color:var(--muted)" hidden></p>
+  <div class="modes" id="modeList"></div>
+  <div id="online" hidden>
+    <h3 class="sub">Online</h3>
+    <div id="acct" hidden>
+      <div id="acctOut">
+        <div class="seg" role="group" aria-label="Account"><button id="aTabIn" aria-pressed="true">Log in</button><button id="aTabUp" aria-pressed="false">Create account</button></div>
+        <div class="orow"><label>Email <input id="aEmail" type="email" autocomplete="email" maxlength="254"></label><label>Password <input id="aPass" type="password" autocomplete="current-password" maxlength="200"></label></div>
+        <div class="orow" id="aNameRow" hidden><label>Player name <input id="aName" maxlength="20" autocomplete="nickname" placeholder="2 to 20 letters or digits"></label></div>
+        <div class="row"><button id="aGo">Log in</button><button id="aForgot" class="linkb">Forgot password?</button></div>
+        <p class="note" id="aHint">Log in to play ranked, keep your car on any device, and get a rating.</p>
+      </div>
+      <div id="acctIn" hidden>
+        <p id="aWho"></p>
+        <div class="row"><button id="aResend" hidden>Resend confirmation email</button><button id="aBoardBtn">Leaderboard</button><button id="aLogout">Log out</button></div>
+        <h3 class="sub">Ranked</h3>
+        <div class="modes" id="rankedList"></div>
+        <div id="board" hidden></div>
+        <div id="aRecent"></div>
+        <details id="aData"><summary class="note">Your data</summary>
+          <div class="row"><button id="aExport">Download my data</button></div>
+          <div class="orow"><label>Delete my account: enter your password <input id="aDelPass" type="password" autocomplete="current-password" maxlength="200"></label><button id="aDelete">Delete account</button></div>
+          <p class="note"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms</a></p>
+        </details>
+      </div>
+      <p id="aMsg" role="status"></p>
+    </div>
+    <div id="resetBox" hidden>
+      <h3 class="sub">Set a new password</h3>
+      <div class="orow"><label>New password <input id="rPass" type="password" autocomplete="new-password" maxlength="200" placeholder="At least 10 characters"></label></div>
+      <div class="row"><button id="rGo">Save password</button></div>
+    </div>
+    <h3 class="sub">Casual</h3>
+    <div class="orow" id="oNameRow"><label>Your name <input id="oName" maxlength="20" autocomplete="nickname" placeholder="Player"></label></div>
+    <div class="modes" id="onlineList"></div>
+    <div class="orow"><label>Private match code <input id="oCode" maxlength="8" placeholder="4 to 8 letters or digits" autocapitalize="characters"></label><label style="flex:0 0 auto;min-width:0">Size <select id="oMode"><option value="duel">1v1</option><option value="doubles" selected>2v2</option><option value="standard">3v3</option></select></label><button id="oJoin">Join or create</button></div>
+    <p id="oStatus" role="status"></p>
+    <div class="row" id="oActions" hidden><button id="oStart" hidden>Start now (bots fill empty seats)</button><button id="oCancel">Cancel</button></div>
+  </div>
+  <div class="row" id="pauseRow" hidden><button id="mResume">Resume</button><button id="mRestart">Restart</button></div>
+  <div class="row"><button id="mExit">Leave to the arena</button></div>
+</div></div>
+<div id="results" class="over" hidden><div class="card" role="dialog" aria-labelledby="resTitle">
+  <h2 id="resTitle"></h2><p id="resSub"></p><p id="resRating" hidden></p>
+  <div id="repBox" hidden><span id="repWho"></span><select id="repReason"><option value="cheating">Cheating</option><option value="abuse">Abusive behaviour</option><option value="afk">Not playing (AFK)</option><option value="name">Offensive name</option><option value="other">Other</option></select><button id="repSend">Send report</button><button id="repCancel">Cancel</button></div>
+  <table id="resTable"><thead><tr><th>Player</th><th>Score</th><th>Goals</th><th>Assists</th><th>Saves</th><th>Shots</th><th>Demos</th></tr></thead><tbody></tbody></table>
+  <div class="row"><button id="rAgain">Play again</button><button id="rModes">Modes</button></div>
+</div></div>
+<div id="goalBanner" class="hud" hidden><b id="gTitle"></b><span id="gSub"></span></div>
+<div id="hint" class="hud" hidden>Turn your phone sideways for a wider view</div>
+<div id="touch" class="hud" hidden>
+  <div id="stickZone"><div id="stickBase"><div id="stickKnob"></div></div></div>
+  <div id="tbtns"><button id="bBoost">BOOST</button><button id="bJump">JUMP</button><button id="bDrift">DRIFT</button></div>
+</div>
+<div id="busy" class="hud"><div id="busyText">Building car…</div><div class="bar" id="busyBarWrap"><i id="busyBar"></i></div></div>
+<div id="err" class="hud"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { buildCar, CARS, TEAMS } from './carFactory.js';
+import { optimizeCar, optimizeArena, instanceParts, simplifyGeometry, QUALITY, autoQuality, FrameWatch } from './perf.js';
+import { PAINTS, COLORS, COLOR_NAMES, RIMS, RIM_NAMES, normalize as normLoadout, loadoutKey, teamColors, sameLoadout } from './loadout.js';
+import { Sim, parseArenaGLB, carSpec, K, NO_INPUT } from './sim.js';
+import { Match, MODES, TRAINING_PACK } from './match.js';
+import { ScriptedBot } from './bots.js';
+import { LearnedBot } from './brain.js';
+import { Effects } from './fx.js';
+import { GameAudio } from './audio.js';
+import { NetClient } from './netclient.js';
+
+{
+const $ = id => document.getElementById(id);
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+view.appendChild(renderer.domElement);
+
+const state = { mode: 'garage', car: 0, team: 'blue', hit: false, boost: false, spin: false, turn: true };
+const busy = (text, frac) => { $('busy').style.display = text ? 'block' : 'none'; if (text) $('busyText').textContent = text; $('busyBarWrap').style.display = frac == null ? 'none' : 'block'; if (frac != null) $('busyBar').style.width = (frac * 100).toFixed(1) + '%'; };
+const fail = msg => { const e = $('err'); e.textContent = msg; e.style.display = 'block'; busy(null); };
+const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+
+// ---------- car builds (the uploaded carFactory.js, unchanged) ----------
+const cache = new Map();
+// a car with a player's loadout: the factory builds from the team colors it is given, so the loadout's colors are
+// handed to it for the length of one build; the car designs themselves are untouched
+function buildCustom(i, team, lo) {
+  const n = normLoadout(lo), T = TEAMS[team], saved = { ...T }, tc = teamColors(T, team, n), def = { ...CARS[i] };
+  if (tc.caliper) def.caliper = () => tc.caliper;
+  const rim = RIMS[n.rim]; if (rim) { def.rimColor = rim.color; def.rimRough = rim.rough; def.rimLipColor = rim.lip; }
+  if (n.number >= 0) { const orig = CARS[i].livery, num = String(n.number).padStart(2, '0'); def.livery = function (a) { const text = a.text; return orig.call(this, { ...a, text: (str, ...r) => text(/^\d{2}$/.test(str) ? num : str, ...r) }); }; }
+  Object.assign(T, { paint: tc.paint, deep: tc.deep, accent: tc.accent, glow: tc.glow });
+  try { return buildCar(def, team); } finally { for (const k of Object.keys(T)) delete T[k]; Object.assign(T, saved); }
+}
+function getCar(i, team, lo = null) {
+  const custom = lo && !sameLoadout(lo, null), key = CARS[i].id + ':' + team + (custom ? ':' + loadoutKey(lo) : '');
+  if (!cache.has(key)) {
+    if (cache.size > 24) { for (const [k, c] of cache) if (k.split(':').length > 2 && c !== gCurrent && !DRIVE.cars.some(a => a.cacheKey === k)) { disposeCar(c); cache.delete(k); break; } } // keep memory bounded: drop a custom car nobody is showing
+    const car = custom ? buildCustom(i, team, lo) : buildCar(CARS[i], team);
+    car.traverse(o => { if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; } });
+    car.userData.opt = optimizeCar(car); // same look, far fewer draw calls (perf.js)
+    cache.set(key, car);
+  }
+  return cache.get(key);
+}
+// only what belongs to this one build: its livery texture and its materials (shared factory textures stay)
+function disposeCar(car) { car.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) { if (m.name === 'Paint_Livery' && m.map) m.map.dispose(); m.dispose(); } }); }
+const partsOf = car => { const flames = [], wheels = []; car.traverse(o => { if (o.name === 'Boost_Flame') flames.push(o); if (/^Wheel_[FR][LR]_Spin$/.test(o.name)) wheels.push(o); }); return { flames, wheels }; };
+const hitboxLines = (car, team) => { const hb = car.userData.hitbox; const l = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(hb.width, hb.height, hb.length)), new THREE.LineBasicMaterial({ color: team === 'blue' ? '#7fb2ff' : '#ffb27a', transparent: true, opacity: 0.9 })); l.position.set(0, hb.centerY, hb.centerZ); l.name = 'HitboxLines'; return l; };
+
+// ---------- garage scene (same studio as the uploaded viewer) ----------
+const gScene = new THREE.Scene();
+function studioEnv() {
+  const env = new THREE.Scene();
+  env.add(new THREE.Mesh(new THREE.SphereGeometry(30, 32, 16), new THREE.MeshBasicMaterial({ color: '#101216', side: THREE.BackSide })));
+  const panel = (w, h, pos, look, k, color = '#ffffff') => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(...pos); m.lookAt(...look); env.add(m); };
+  panel(14, 5, [0, 12, 0], [0, 0, 0], 3.2); panel(3, 10, [-12, 5, 3], [0, 1, 0], 2.2); panel(3, 10, [12, 5, -3], [0, 1, 0], 2.2);
+  panel(12, 2, [0, 3, -14], [0, 1, 0], 1.6, '#cfe0ff'); panel(12, 2, [0, 3, 14], [0, 1, 0], 1.2, '#ffe8d6'); panel(40, 6, [0, -1, 0], [0, 10, 0], 0.18);
+  const pm = new THREE.PMREMGenerator(renderer); const tex = pm.fromScene(env, 0.02).texture; pm.dispose(); return tex;
+}
+gScene.environment = studioEnv();
+gScene.background = new THREE.Color('#0b0d12');
+{ const key = new THREE.DirectionalLight('#ffffff', 1.6); key.position.set(3, 9, 4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.radius = 4; Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 }); gScene.add(key); }
+{ const fc = document.createElement('canvas'); fc.width = fc.height = 256; const g = fc.getContext('2d'); const gr = g.createRadialGradient(128, 128, 10, 128, 128, 128); gr.addColorStop(0, '#fff'); gr.addColorStop(0.55, '#bbb'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 96), new THREE.MeshStandardMaterial({ color: '#2a2f38', roughness: 0.42, metalness: 0.1, transparent: true, alphaMap: new THREE.CanvasTexture(fc) })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; gScene.add(floor);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(3.55, 3.6, 128), new THREE.MeshBasicMaterial({ color: '#5d6676', transparent: true, opacity: 0.5 })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.002; gScene.add(ring); }
+const turntable = new THREE.Group(); gScene.add(turntable);
+let gCurrent = null, gHit = null, gParts = { flames: [], wheels: [] }, gLights = [];
+
+// ---------- arena scene ----------
+const aScene = new THREE.Scene();
+aScene.fog = new THREE.FogExp2('#0d1322', 0.00018);
+{ // night sky dome
+  const g = new THREE.SphereGeometry(6000, 48, 24), c = [], top = new THREE.Color('#03050b'), hor = new THREE.Color('#1b2540'), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const t = Math.max(0, p.getY(i) / 6000); const col = hor.clone().lerp(top, Math.pow(t, 0.45)); c.push(col.r, col.g, col.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  const sky = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })); sky.name = 'Sky'; sky.renderOrder = -1; aScene.add(sky);
+}
+function nightEnv() { // reflections: dark sky, a ring of floodlight banks, the lit pitch below
+  const env = new THREE.Scene();
+  env.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.MeshBasicMaterial({ color: '#0a0f1c', side: THREE.BackSide })));
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, m = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.2), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff4e6').multiplyScalar(5), side: THREE.DoubleSide })); m.position.set(Math.cos(a) * 34, 22, Math.sin(a) * 34); m.lookAt(0, 0, 0); env.add(m); }
+  const pitch = new THREE.Mesh(new THREE.PlaneGeometry(60, 80), new THREE.MeshBasicMaterial({ color: new THREE.Color('#2f6b3a').multiplyScalar(0.9) })); pitch.rotation.x = -Math.PI / 2; pitch.position.y = -6; env.add(pitch);
+  for (const [x, c] of [[-40, '#3a6bff'], [40, '#ff7a2e']]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(4, 30), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.5), side: THREE.DoubleSide })); m.position.set(0, 4, x); m.lookAt(0, 4, 0); m.rotateZ(Math.PI / 2); env.add(m); }
+  const pm = new THREE.PMREMGenerator(renderer); const tex = pm.fromScene(env, 0.03).texture; pm.dispose(); return tex;
+}
+aScene.environment = nightEnv();
+aScene.environmentIntensity = 0.9;
+const arenaRoot = new THREE.Group(); arenaRoot.name = 'Arena'; aScene.add(arenaRoot);
+const lineupG = new THREE.Group(); lineupG.name = 'Lineup'; aScene.add(lineupG);
+let MAP_URL = '/_blob/96eb556e466dd5b4de03abb669fea18e'; // the uploaded Meridian Dome map, unchanged (sha256 24dfa74b…)
+// served by the game server (server/server.js)? then the map comes from it and the Online menu appears
+let SERVER = null;
+// the phone app sets GAME_SERVER (its page is bundled, the server is elsewhere); on the web the page's own origin is the server
+const BASE = (typeof window.GAME_SERVER === 'string' && /^https:\/\//.test(window.GAME_SERVER)) ? window.GAME_SERVER : '';
+const apiUrl = p => BASE ? BASE + '/' + p : p;
+const serverCheck = (async () => {
+  try { const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 2500); const r = await fetch(apiUrl('api/info'), { signal: ctl.signal, cache: 'no-store' }); clearTimeout(to);
+    if (r.ok && (r.headers.get('content-type') || '').includes('json')) { const j = await r.json(); if (j && j.game === 'car-soccer') { SERVER = j; MAP_URL = j.map; try { localStorage.setItem('carsoccer.map', j.map); } catch (e) { } } } } catch (e) { }
+  // offline, an installed copy uses the map name its server gave last time (the saved copy answers for it)
+  if (!SERVER && !BASE) { try { const m = localStorage.getItem('carsoccer.map'); if (m && /^[\w.-]+\.glb$/.test(m)) MAP_URL = m; } catch (e) { } }
+})();
+let map = null, mapPromise = null, markers = {}, orbs = [], arenaCars = [];
+
+const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, 'rgba(0,0,0,0.85)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+const blob = (w, l, op = 0.7) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: op, color: '#000000' })); m.rotation.x = -Math.PI / 2; m.position.y = 0.06; m.renderOrder = 1; m.name = 'Contact_Shadow'; return m; };
+
+// ball: radius matches the map's ball spawn height (3.2 m)
+function makeBall(R) {
+  const g = new THREE.Group(); g.name = 'Ball';
+  const phi = (1 + Math.sqrt(5)) / 2, verts = [];
+  for (const b of [[0, 1, 3 * phi], [1, 2 + phi, 2 * phi], [phi, 2, 2 * phi + 1]]) for (const p of [[b[0], b[1], b[2]], [b[1], b[2], b[0]], [b[2], b[0], b[1]]]) for (const sx of [1, -1]) for (const sy of [1, -1]) for (const sz of [1, -1]) {
+    const q = new THREE.Vector3(p[0] * sx, p[1] * sy, p[2] * sz); if (!verts.some(w => w.distanceTo(q) < 1e-6)) verts.push(q);
+  }
+  const pent = []; for (const p of [[0, 1, phi], [1, phi, 0], [phi, 0, 1]]) for (const sy of [1, -1]) for (const sz of [1, -1]) pent.push(new THREE.Vector3(p[0], p[1] * sy, p[2] * sz).normalize());
+  for (let i = pent.length - 1; i >= 0; i--) if (pent.findIndex(v => v.distanceTo(pent[i]) < 1e-6) !== i) pent.splice(i, 1);
+  const shell = new THREE.IcosahedronGeometry(R, 24), pos = shell.attributes.position, col = [], cA = new THREE.Color('#c9ced6'), cB = new THREE.Color('#1c2027'), v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i += 3) { v.set(0, 0, 0); for (let k = 0; k < 3; k++) v.add(new THREE.Vector3().fromBufferAttribute(pos, i + k)); v.normalize(); const isPent = pent.some(p => p.dot(v) > 0.93); const c = isPent ? cB : cA; for (let k = 0; k < 3; k++) col.push(c.r, c.g, c.b); }
+  shell.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.add(new THREE.Mesh(shell, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25, name: 'Ball_Panels' })));
+  const seams = [];
+  for (let i = 0; i < verts.length; i++) for (let j = i + 1; j < verts.length; j++) if (Math.abs(verts[i].distanceTo(verts[j]) - 2) < 1e-3) {
+    const a = verts[i].clone().normalize(), b = verts[j].clone().normalize(), pts = [];
+    for (let k = 0; k <= 6; k++) pts.push(a.clone().lerp(b, k / 6).normalize().multiplyScalar(R * 1.004));
+    seams.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 6, R * 0.016, 5, false));
+  }
+  const merged = new THREE.BufferGeometry(); { const parts = seams.map(s => s.toNonIndexed()); let n = 0; parts.forEach(s => n += s.attributes.position.count); const P = new Float32Array(n * 3), N = new Float32Array(n * 3); let o = 0; for (const s of parts) { P.set(s.attributes.position.array, o * 3); N.set(s.attributes.normal.array, o * 3); o += s.attributes.position.count; } merged.setAttribute('position', new THREE.BufferAttribute(P, 3)); merged.setAttribute('normal', new THREE.BufferAttribute(N, 3)); }
+  g.add(new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#d9f2ff', emissiveIntensity: 2.4, roughness: 0.3, name: 'Ball_Seams' })));
+  return g;
+}
+
+// repeated map pieces (trees, floodlight banks, lamps) -> GPU instances; looks identical, far fewer draw calls
+function instanceRepeats(root) {
+  const keep = new Set(['Boost_Pads', 'Gameplay_Markers']);
+  root.updateMatrixWorld(true);
+  const groups = new Map();
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    for (let p = o; p; p = p.parent) if (keep.has(p.name)) return;
+    const k = o.geometry.uuid + '|' + o.material.uuid; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(o);
+  });
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(); let saved = 0;
+  for (const list of groups.values()) {
+    if (list.length < 3) continue;
+    const im = new THREE.InstancedMesh(list[0].geometry, list[0].material, list.length); im.name = list[0].name.replace(/_\d+$/, '') + '_Instances';
+    list.forEach((o, i) => im.setMatrixAt(i, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)));
+    im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.castShadow = im.receiveShadow = false;
+    list.forEach(o => o.parent.remove(o)); root.add(im); saved += list.length - 1;
+  }
+  return saved;
+}
+
+// one download serves both the visuals (GLTFLoader) and the physics (the collision meshes read by sim.js)
+let mapBuffer = null, arenaPhys = null;
+async function fetchMap() {
+  await serverCheck;
+  const res = await fetch(MAP_URL);
+  if (!res.ok) throw new Error('the map download failed (HTTP ' + res.status + ')');
+  const total = +res.headers.get('content-length') || 0;
+  const show = got => { if (state.mode !== 'garage') { const mb = (got / 1048576).toFixed(1), known = total && got <= total; busy(known ? `Loading the arena: ${mb} of ${(total / 1048576).toFixed(1)} MB` : `Loading the arena: ${mb} MB`, known ? got / total : null); } };
+  if (!res.body || !res.body.getReader) return res.arrayBuffer();
+  const reader = res.body.getReader(), chunks = []; let got = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; show(got); }
+  const out = new Uint8Array(got); let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; }
+  return out.buffer;
+}
+function loadArena() {
+  if (mapPromise) return mapPromise;
+  mapPromise = fetchMap().then(buf => new Promise((resolve, reject) => {
+    mapBuffer = buf;
+    if (state.mode !== 'garage') busy('Building the arena…', null);
+    new GLTFLoader().parse(buf, '', gltf => {
+      map = gltf.scene; map.name = 'Meridian_Dome';
+      map.traverse(o => {
+        if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; }
+        if (o.isLight) { o.castShadow = false; }
+        if (o.parent && o.parent.name === 'Gameplay_Markers') markers[o.name] = o;
+        if (/^BoostPad_Big_\d+_Orb$/.test(o.name)) orbs.push({ o, y: o.position.y, p: Math.random() * 6 });
+      });
+      instanceRepeats(map);
+      map.userData.opt = optimizeArena(map, o => o.name === 'Boost_Pads' || o.name === 'Gameplay_Markers'); // pads and markers stay separate: the game moves them
+      // pads: drawn as instances; the game still switches each one on and off through a stand-in
+      const padMeshes = []; const padRoot = map.getObjectByName('Boost_Pads'); if (padRoot) padRoot.traverse(o => { if (o.isMesh) padMeshes.push(o); });
+      map.userData.pads = instanceParts(padMeshes, map);
+      // the trees around the stadium are always far away: a third of their triangles is plenty
+      map.traverse(o => { if (o.isInstancedMesh && /^Tree/.test(o.name)) o.geometry = simplifyGeometry(o.geometry, 0.3, 0.04); });
+      arenaRoot.add(map);
+      resolve(map);
+    }, err => reject(err));
+  })).catch(err => { mapPromise = null; throw err; });
+  return mapPromise;
+}
+
+const LINEUP = [
+  { car: 0, team: 'blue', spawn: 'Spawn_Blue_wing_left' },
+  { car: 1, team: 'blue', spawn: 'Spawn_Blue_mid_right' },
+  { car: 2, team: 'orange', spawn: 'Spawn_Orange_wing_left' },
+  { car: 3, team: 'orange', spawn: 'Spawn_Orange_mid_right' },
+];
+let lineupBuilt = false, ball = null, ballShadow = null, ballSpawn = new THREE.Vector3(0, 3.2, 0);
+async function buildLineup() {
+  if (lineupBuilt) return; lineupBuilt = true;
+  for (let i = 0; i < LINEUP.length; i++) {
+    const L = LINEUP[i]; busy(`Building ${CARS[L.car].name} (${i + 1} of ${LINEUP.length})…`, i / LINEUP.length); await nextFrame();
+    const src = getCar(L.car, L.team), car = src.clone(true), m = markers[L.spawn];
+    const holder = new THREE.Group(); holder.name = 'Lineup_' + CARS[L.car].name.replace(/\W/g, ''); holder.add(car);
+    if (m) { m.updateWorldMatrix(true, false); m.matrixWorld.decompose(holder.position, holder.quaternion, new THREE.Vector3()); holder.position.y = 0; }
+    const spawnP = holder.position.clone(), spawnQ = holder.quaternion.clone();
+    const hb = car.userData.hitbox; holder.add(blob(hb.width * 1.35, hb.length * 1.25));
+    const hl = hitboxLines(car, L.team); holder.add(hl);
+    lineupG.add(holder);
+    arenaCars.push({ ...L, holder, obj: car, hl, hlPos: hl.position.clone(), spawnP, spawnQ, blobM: holder.getObjectByName('Contact_Shadow'), ...partsOf(car) });
+  }
+  const bs = markers.Ball_Spawn; if (bs) bs.getWorldPosition(ballSpawn); ball = makeBall(3.2); ball.position.copy(ballSpawn); ball.rotation.set(0.3, 0.5, 0); lineupG.add(ball);
+  ballShadow = blob(7.5, 7.5, 0.75); ballShadow.position.set(ball.position.x, 0.06, ball.position.z); lineupG.add(ballShadow);
+  applyToggles();
+}
+
+// ---------- camera, controls, composer ----------
+const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 100);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+const composer = new EffectComposer(renderer);
+const rp = new RenderPass(aScene, camera); composer.addPass(rp);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.5, 0.92); composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const saved = { garage: null, arena: null };
+let fly = null;
+const CAMS = {
+  broadcast: [[96, 42, -36], [0, 2, 8]],
+  kickoff: [[0, 15, -138], [0, 3.2, -30]],
+  goal: [[0, 9, 152], [0, 4, 60]],
+  stadium: [[380, 240, -460], [0, 20, 0]],
+};
+function flyTo(pos, target, dur = 1.1) { fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: new THREE.Vector3(...pos), t1: new THREE.Vector3(...target), t: 0, dur }; }
+function chaseView(i) { // behind the car, looking past it toward the ball
+  const a = arenaCars.find(x => x.car === i); if (!a) return null;
+  const f = new THREE.Vector3(0, 0, 1).applyQuaternion(a.holder.quaternion), s = new THREE.Vector3(1, 0, 0).applyQuaternion(a.holder.quaternion), p = a.holder.position;
+  const tall = innerWidth <= 860 && innerHeight > innerWidth;
+  return [p.clone().addScaledVector(f, tall ? -15 : -13).addScaledVector(s, 2.5).add(new THREE.Vector3(0, tall ? 6 : 5, 0)).toArray(), p.clone().addScaledVector(f, tall ? 3 : 10).add(new THREE.Vector3(0, tall ? -2 : 0.8, 0)).toArray()];
+}
+function focusArenaCar(i, dur) { const v = chaseView(i); if (v) flyTo(v[0], v[1], dur); }
+function fit() {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+}
+addEventListener('resize', () => { fit(); if (state.mode === 'garage') garageDistance(false); if (state.mode === 'drive') { camera.fov = driveFov(); camera.updateProjectionMatrix(); layoutDrive(); } });
+function garageDistance(first) {
+  const a = innerWidth / innerHeight, narrow = innerWidth <= 860, want = 10.7 * Math.max(1, 1.3 / a) ** 0.95;
+  controls.maxDistance = Math.max(18, want * 1.6); controls.target.set(0, narrow ? 0.05 : 0.75, 0);
+  if (first || camera.position.length() < want * 0.6) camera.position.setLength(want);
+}
+
+// ---------- play (Phases 2–5): matches on the shared simulation (sim.js) and match engine (match.js) ----------
+const DRIVE = { sim: null, match: null, R: null, loading: null, acc: 0, ballCam: true, unlimited: false, bots: [], cars: [], me: 0, modeId: 'doubles',
+  paused: false, override: null, H: new THREE.Vector3(0, 0, 1), U: new THREE.Vector3(0, 1, 0), N: new THREE.Vector3(0, 1, 0), pitch: 0.06, camInit: false, ballSnap: true, hintDone: false,
+  ballPrevP: new THREE.Vector3(), ballCurP: new THREE.Vector3(), ballPrevQ: new THREE.Quaternion(), ballCurQ: new THREE.Quaternion(), hud: {}, padVis: [], replayCam: null, lastCount: 0, feed: [] };
+const touchUI = { on: matchMedia('(pointer: coarse)').matches };
+const WORLD_UP = new THREE.Vector3(0, 1, 0);
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3(), _h = new THREE.Vector3(), _i = new THREE.Vector3(), _j = new THREE.Vector3(), _k = new THREE.Vector3(), _x = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+const clamp1 = x => Math.max(-1, Math.min(1, x));
+const tableAt = (tab, x) => { if (x <= tab[0][0]) return tab[0][1]; for (let i = 1; i < tab.length; i++) if (x <= tab[i][0]) { const [a, b] = tab[i - 1], [c, d] = tab[i]; return b + (d - b) * (x - a) / (c - a); } return tab[tab.length - 1][1]; };
+const playG = new THREE.Group(); playG.name = 'Play'; aScene.add(playG); playG.visible = false;
+const fx = new Effects(THREE, aScene), sound = new GameAudio();
+const TEAM_COL = { blue: new THREE.Color(0.45, 0.8, 1.6), orange: new THREE.Color(1.7, 0.85, 0.3) };
+
+// ---- settings: camera (the reference game's ranges) and volume, remembered in this browser ----
+const SET_DEFAULT = { fov: 100, dist: 260, height: 90, angle: -3, stiff: 0.45, swivel: 5, vol: 0.7, bots: 'pro', quality: 'auto' };
+const SET = { ...SET_DEFAULT };
+// the player's own car look (Phase 8): kept in this browser, and with the account when logged in
+const MY = { loadout: normLoadout(null), account: null, ratings: {}, me: null };
+try { MY.loadout = normLoadout(JSON.parse(localStorage.getItem('carsoccer.loadout') || 'null')); const d = +localStorage.getItem('carsoccer.design'); if (d >= 0 && d < 4) state.car = d; } catch (e) { }
+try { Object.assign(SET, JSON.parse(localStorage.getItem('carsoccer.settings') || '{}')); } catch (e) { }
+const SET_UI = [['fov', 'sFov', 'oFov', v => v + '°'], ['dist', 'sDist', 'oDist', v => v], ['height', 'sHeight', 'oHeight', v => v], ['angle', 'sAngle', 'oAngle', v => v + '°'], ['stiff', 'sStiff', 'oStiff', v => (+v).toFixed(2)], ['swivel', 'sSwivel', 'oSwivel', v => (+v).toFixed(1)], ['vol', 'sVol', 'oVol', v => Math.round(v * 100) + '%']];
+function showSettings() { for (const [k, inp, out, f] of SET_UI) { $(inp).value = SET[k]; $(out).textContent = f(SET[k]); } }
+function saveSettings() { try { localStorage.setItem('carsoccer.settings', JSON.stringify(SET)); } catch (e) { } }
+for (const [k, inp, out, f] of SET_UI) $(inp).addEventListener('input', () => { SET[k] = +$(inp).value; $(out).textContent = f(SET[k]); if (k === 'fov') { camera.fov = driveFov(); camera.updateProjectionMatrix(); } if (k === 'vol') sound.setVolume(SET.vol); saveSettings(); });
+// bot level, from the Play menu. The learning bot's weights load on first use; if they cannot load, the match uses Pro bots.
+const BOT_LEVELS = new Set(['rookie', 'pro', 'allstar', 'learned']);
+if (!BOT_LEVELS.has(SET.bots)) SET.bots = 'pro';
+let POLICY = null, policyLoad = null;
+function loadPolicy() {
+  if (!policyLoad) policyLoad = fetch('bot-policy.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(w => { if (!Array.isArray(w.sizes) || !Array.isArray(w.W)) throw new Error('bad weights'); POLICY = w; return w; })
+    .catch(e => { policyLoad = null; throw e; });
+  return policyLoad;
+}
+function botNote(text) { $('mBotsNote').textContent = text || ''; $('mBotsNote').hidden = !text; }
+$('mBots').value = SET.bots;
+$('mBots').addEventListener('change', () => {
+  SET.bots = BOT_LEVELS.has($('mBots').value) ? $('mBots').value : 'pro'; saveSettings(); botNote('');
+  if (SET.bots === 'learned') loadPolicy().then(() => botNote('The learning bot drives the other team; your teammates are Pro bots.')).catch(() => botNote('The learning bot could not load, so matches use Pro bots.'));
+});
+if (SET.bots === 'learned') loadPolicy().catch(() => { });
+function makeBot(i, team, myTeam) {
+  if (SET.bots === 'learned') return team !== myTeam && POLICY ? new LearnedBot(i, POLICY) : new ScriptedBot(i, 'pro', (Math.random() * 1e9) | 0);
+  return new ScriptedBot(i, SET.bots, (Math.random() * 1e9) | 0);
+}
+$('sReset').onclick = () => { Object.assign(SET, SET_DEFAULT, { bots: SET.bots }); showSettings(); saveSettings(); sound.setVolume(SET.vol); camera.fov = driveFov(); camera.updateProjectionMatrix(); $('sQuality').value = SET.quality; QLEVEL = autoQuality(); applyQuality(); };
+showSettings();
+// the field of view setting is horizontal, as in the reference game; three.js wants the vertical angle
+const driveFov = () => {
+  const aspect = innerWidth / innerHeight;
+  if (aspect < 1) return 70 + (SET.fov - 100) * 0.5; // upright phone: a vertical view that keeps the car close, not a 96° tunnel
+  return THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(SET.fov) / 2) / aspect)), 50, 96);
+};
+
+async function ensurePhysics() {
+  if (DRIVE.R) return;
+  if (!DRIVE.loading) DRIVE.loading = (async () => {
+    let R = null;
+    const physics = import('@dimforge/rapier3d-compat').then(async mod => { await mod.init(); R = mod; return mod; });
+    physics.catch(() => { });
+    await loadArena(); await buildLineup();
+    if (!R) busy('Loading the physics engine…', null);
+    await physics;
+    if (!arenaPhys) { arenaPhys = parseArenaGLB(mapBuffer); mapBuffer = null; }
+    DRIVE.R = R;
+    // the ball used in play, with its own ground shadow
+    DRIVE.ball = makeBall(3.2); playG.add(DRIVE.ball);
+    DRIVE.ballShadow = blob(7.5, 7.5, 0.75); playG.add(DRIVE.ballShadow);
+    DRIVE.padVis = arenaPhys.pads.map(p => { const node = map.getObjectByName(p.name), parts = []; if (node) node.traverse(o => { if (o.isMesh && /^BoostPad_(Orb|Glow)$/.test(o.material.name)) parts.push(o.userData.proxy || o); }); return { parts, on: true, pop: 1 }; });
+  })();
+  try { await DRIVE.loading; } catch (e) { DRIVE.loading = null; throw e; }
+}
+
+// ---- a match: seats, sim, match engine, bots, car visuals ----
+function startMatch(modeId) {
+  const mode = MODES[modeId]; DRIVE.modeId = modeId;
+  const perTeam = mode.perTeam, specs = [], seats = [];
+  for (const team of ['blue', 'orange']) for (let k = 0; k < perTeam; k++) {
+    if (mode.solo && team === 'orange') continue;
+    const design = team === 'blue' && k === 0 ? state.car : (state.car + 1 + seats.length) % CARS.length;
+    seats.push({ team, design, loadout: team === 'blue' && k === 0 ? MY.loadout : null }); specs.push(carSpec(CARS[design], team, { pos: { x: 0, y: 0, z: 0 }, quat: { x: 0, y: 0, z: 0, w: 1 } }));
+  }
+  // a fresh world each match
+  leaveLocal(); NET.lastMode = null;
+  const sim = new Sim(DRIVE.R, arenaPhys, specs, {});
+  const match = new Match(sim, { mode: modeId, seed: (Math.random() * 2 ** 31) | 0, minutes: 5 });
+  DRIVE.sim = sim; DRIVE.match = match; DRIVE.me = 0;
+  DRIVE.bots = sim.cars.map((c, i) => i === DRIVE.me ? null : makeBot(i, c.team, sim.cars[DRIVE.me].team));
+  DRIVE.cars = sim.cars.map((c, i) => bindCar(c, seats[i]));
+  setUnlimited(mode.freeplay ? DRIVE.unlimited : false);
+  $('tInf').hidden = !mode.freeplay; $('tReset').hidden = !mode.solo;
+  $('feed').textContent = '';
+  match.start(); handleEvents();
+  DRIVE.acc = 0; DRIVE.paused = false; DRIVE.camInit = false; fx.clear(); resetPadVisuals();
+  for (const a of DRIVE.cars) a.snap = true; DRIVE.ballSnap = true; capture(false);
+  DRIVE.hud = {}; $('goalBanner').hidden = true; $('results').hidden = true; $('menu').hidden = true; $('replayTag').hidden = true;
+  info(state.car, 'blue');
+}
+function bindCar(c, seat) {
+  const lo = seat.loadout || null, src = getCar(seat.design, seat.team, lo), obj = src.clone(true), holder = new THREE.Group();
+  const cacheKey = [...cache].find(([k, v]) => v === src)[0], glow = new THREE.Color(teamColors(TEAMS[seat.team], seat.team, lo).glow);
+  holder.name = 'Play_' + CARS[seat.design].name; holder.add(obj);
+  const hb = obj.userData.hitbox, blobM = blob(hb.width * 1.35, hb.length * 1.25), hl = hitboxLines(obj, seat.team);
+  holder.add(blobM, hl); playG.add(holder);
+  const groups = [], nozzles = []; obj.traverse(o => { if (/^Wheel_[FR][LR]$/.test(o.name)) groups.push(o); if (o.name === 'Boost_Nozzle') nozzles.push(o); });
+  const d = (o, w) => Math.hypot(o.position.x - w.x, o.position.z - w.z);
+  const wheelVis = c.wheels.map(w => { const g = groups.reduce((best, o) => d(o, w) < d(best, w) ? o : best); return { w, g, spin: g.getObjectByName(g.name + '_Spin'), y0: g.position.y, ry0: g.rotation.y, sign: g.name[7] === 'L' ? -1 : 1 }; });
+  const zs = c.wheels.map(w => w.z), hy = (c.dims.H - c.clear) / 2;
+  hl.position.y = c.clear + hy; hl.scale.y = 2 * hy / c.dims.H; // the physics box, lifted off the floor
+  const details = []; obj.traverse(o => { if (o.isMesh && o.userData.detail) details.push(o); });
+  const farMesh = obj.getObjectByName('LOD_Far'), midMesh = obj.getObjectByName('LOD_Mid'), nearParts = obj.children.filter(o => o !== farMesh && o !== midMesh && !['Boost_Flame', 'Boost_Nozzle', 'Contact_Shadow'].includes(o.name));
+  return { sim: c, team: seat.team, design: seat.design, cacheKey, farMesh, midMesh, nearParts, lod: 0, boostCol: lo && normLoadout(lo).boost >= 0 ? glow.multiplyScalar(1.6) : TEAM_COL[seat.team], holder, obj, hl, blobM, nozzles, wheelVis, ...partsOf(obj), wheelbase: Math.max(...zs) - Math.min(...zs),
+    streaks: fx.makeStreaks(holder, hb), steer: 0, vSpin: 0, shadow: 0.7, snap: true, lastContacts: 4, lastVel: new THREE.Vector3(),
+    prevP: new THREE.Vector3(), curP: new THREE.Vector3(), prevQ: new THREE.Quaternion(), curQ: new THREE.Quaternion() };
+}
+function syncPads(dt) {
+  DRIVE.sim.pads.forEach((p, k) => {
+    const v = DRIVE.padVis[k]; if (!v) return;
+    if (p.active !== v.on) { v.on = p.active; v.parts.forEach(m => m.visible = v.on); v.pop = v.on ? 0 : 1; }
+    if (v.on && v.pop < 1) { v.pop = Math.min(1, v.pop + dt / 0.35); const t = v.pop - 1, sc = 1 + 2.7 * t * t * t + 1.7 * t * t; v.parts.forEach(m => m.scale.setScalar(Math.max(0.01, sc))); }
+  });
+}
+function resetPadVisuals() { for (const v of DRIVE.padVis) { v.on = true; v.pop = 1; v.parts.forEach(m => { m.visible = true; m.scale.setScalar(1); }); } }
+function capture(stepped) {
+  for (const a of DRIVE.cars) {
+    const b = a.sim.body;
+    if (stepped) { a.prevP.copy(a.curP); a.prevQ.copy(a.curQ); }
+    a.curP.copy(b.translation()); a.curQ.copy(b.rotation());
+    if (a.snap || !stepped) { a.prevP.copy(a.curP); a.prevQ.copy(a.curQ); a.snap = false; }
+  }
+  const bb = DRIVE.sim.ball;
+  if (stepped) { DRIVE.ballPrevP.copy(DRIVE.ballCurP); DRIVE.ballPrevQ.copy(DRIVE.ballCurQ); }
+  DRIVE.ballCurP.copy(bb.translation()); DRIVE.ballCurQ.copy(bb.rotation());
+  if (DRIVE.ballSnap || !stepped) { DRIVE.ballPrevP.copy(DRIVE.ballCurP); DRIVE.ballPrevQ.copy(DRIVE.ballCurQ); DRIVE.ballSnap = false; }
+}
+
+// ---- input: keyboard, mouse, gamepad, touch ----
+const held = new Set(), mouse = { boost: false, jump: false }, touch = { active: false, x: 0, y: 0, jump: false, boost: false, drift: false }, padPrev = [];
+let tapJump = false, padId = null; // tapJump: a press shorter than a frame still reaches one physics tick
+const DRIVE_KEYS = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyB', 'KeyC', 'KeyR', 'ShiftLeft', 'ShiftRight']);
+function padStatus() { $('padState').textContent = padId ? 'Gamepad connected: ' + padId.slice(0, 60) : 'No gamepad found yet. Press any button on one to connect it.'; }
+function pollPad() {
+  const pads = navigator.getGamepads ? navigator.getGamepads() : []; let gp = null;
+  for (const p of pads) if (p && p.connected) { gp = p; break; }
+  if (!gp) { if (padId) { padId = null; padStatus(); } return null; }
+  if (gp.id !== padId) { padId = gp.id; padStatus(); }
+  const bv = i => gp.buttons[i] ? gp.buttons[i].value : 0, b = i => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5);
+  const edge = i => { const now = b(i), was = padPrev[i]; padPrev[i] = now; return now && !was; };
+  let x = gp.axes[0] || 0, y = gp.axes[1] || 0; const m = Math.hypot(x, y), dz = 0.15;
+  if (m < dz) { x = 0; y = 0; } else { const s = Math.min(1, (m - dz) / (1 - dz)) / m; x *= s; y *= s; }
+  if (edge(0)) { tapJump = true; if (DRIVE.match && DRIVE.match.phase === 'replay') DRIVE.match.skipReplay(); }
+  if (edge(3)) toggleBallCam();
+  if (edge(9)) togglePause();
+  if (edge(8)) resetBallSolo();
+  return { thr: bv(7) - bv(6), x, pitch: -y, jump: b(0), boost: b(1), slide: b(2), roll: (b(5) ? 1 : 0) - (b(4) ? 1 : 0) };
+}
+function readInput() {
+  const k = c => held.has(c);
+  let thr = (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0);
+  let steer = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0);
+  let pitch = thr, roll = (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0);
+  let jump = k('Space') || mouse.jump || touch.jump, boost = k('KeyB') || mouse.boost || touch.boost, slide = k('ShiftLeft') || k('ShiftRight') || touch.drift;
+  if (touch.active) { thr -= touch.y; steer += touch.x; pitch -= touch.y; }
+  const gp = pollPad();
+  if (gp) { thr += gp.thr; steer += gp.x; pitch += gp.pitch; jump = jump || gp.jump; boost = boost || gp.boost; slide = slide || gp.slide; roll += gp.roll; }
+  thr = clamp1(thr); steer = clamp1(steer); pitch = clamp1(pitch);
+  // the powerslide button is also free air roll: in the air it turns steering into roll
+  return { throttle: thr, steer, pitch, yaw: slide ? 0 : steer, roll: clamp1(roll + (slide ? steer : 0)), jump, boost, handbrake: slide };
+}
+
+// ---- stepping ----
+function tick(inp) {
+  const sim = DRIVE.sim, m = DRIVE.match;
+  const mine = tapJump ? Object.assign({}, inp, { jump: true }) : inp; tapJump = false;
+  m.step(sim.cars.map((c, i) => i === DRIVE.me ? mine : DRIVE.bots[i] ? DRIVE.bots[i].input(sim) : NO_INPUT));
+  if (m.phase !== 'replay') capture(true);
+  handleEvents();
+}
+function stepDrive(dt) {
+  const inp = DRIVE.override || readInput();
+  if (DRIVE.net) return stepOnline(dt, inp);
+  if (DRIVE.paused || DRIVE.match.phase === 'ended') { DRIVE.acc = 0; return; }
+  DRIVE.acc = Math.min(DRIVE.acc + dt, K.dt * 10); // after a stall, drop time instead of fast-forwarding
+  while (DRIVE.acc >= K.dt) { tick(inp); DRIVE.acc -= K.dt; }
+}
+const carName = i => i == null || i < 0 ? 'Nobody' : i === DRIVE.me ? 'You' : DRIVE.net && NET.names && NET.names[i] ? NET.names[i] : CARS[DRIVE.cars[i].design].name + ' (bot)';
+function toast(text) {
+  const d = document.createElement('div'); d.textContent = text; $('feed').prepend(d);
+  while ($('feed').children.length > 3) $('feed').lastChild.remove();
+  setTimeout(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 450); }, 2200);
+}
+function handleEvents() {
+  const m = DRIVE.match;
+  for (const e of m.events) {
+    switch (e.type) {
+      case 'kickoff':
+        for (const a of DRIVE.cars) a.snap = true; DRIVE.ballSnap = true; capture(false);
+        DRIVE.camInit = false; DRIVE.replayCam = null; fx.clear(); resetPadVisuals();
+        $('goalBanner').hidden = true; $('replayTag').hidden = true; DRIVE.ball.visible = true; break;
+      case 'phase':
+        if (e.phase === 'replay') { $('goalBanner').hidden = true; $('replayTag').hidden = false; DRIVE.replayCam = null; fx.clear(); }
+        if (e.phase !== 'replay') $('replayTag').hidden = true;
+        break;
+      case 'go': sound.beep(true); DRIVE.goUntil = DRIVE.sim.time + 0.7; break;
+      case 'goal': {
+        const a = DRIVE.cars, burstAt = new THREE.Vector3(e.pos.x, e.pos.y, e.pos.z);
+        fx.burst(burstAt, e.team, 3.2); DRIVE.ball.visible = false; DRIVE.ballShadow.visible = false; sound.horn();
+        if (m.mode.solo) { $('gTitle').textContent = m.mode.training ? 'Scored' : 'Goal'; $('gTitle').style.color = '#7fb2ff'; $('gSub').textContent = Math.round(e.speed * 3.6) + ' km/h'; }
+        else {
+          $('gTitle').textContent = e.team === 'blue' ? 'Blue scores' : 'Orange scores'; $('gTitle').style.color = e.team === 'blue' ? '#7fb2ff' : '#ffb27a';
+          $('gSub').textContent = (e.ownGoal ? 'Own goal by ' + carName(e.toucher) : carName(e.scorer)) + (e.assist != null ? ', assist ' + carName(e.assist) : '') + ' · ' + Math.round(e.speed * 3.6) + ' km/h';
+        }
+        $('goalBanner').hidden = false; break;
+      }
+      case 'demolition': fx.burst(new THREE.Vector3(e.pos.x, e.pos.y + 0.8, e.pos.z), DRIVE.cars[e.victim].team); sound.boom(); toast(carName(e.attacker) + ' demolished ' + carName(e.victim).replace('You', 'you')); break;
+      case 'respawn': { const a = DRIVE.cars[e.car]; if (a) a.snap = true; break; }
+      case 'hit': {
+        const c = DRIVE.sim.cars[e.car], bp = DRIVE.sim.ball.translation(), cp = c.body.translation(), dir = _a.set(cp.x - bp.x, cp.y - bp.y, cp.z - bp.z).normalize();
+        const at = _b.set(bp.x, bp.y, bp.z).addScaledVector(dir, K.ball.radius), s = Math.min(1, e.speed / 50);
+        fx.flash(at, s); if (e.car === DRIVE.me || s > 0.3) sound.hit(s); break;
+      }
+      case 'save': toast(carName(e.car) + ': save'); sound.swell(0.12, 1.5); break;
+      case 'shot': toast(carName(e.car) + ': shot on goal'); sound.swell(0.1, 1.5); break;
+      case 'pad': if (e.car === DRIVE.me && !e.active) sound.chime(DRIVE.sim.pads[e.pad].big); break;
+      case 'overtime': toast('Overtime: next goal wins'); sound.horn(); break;
+      case 'training': toast(`Shot ${e.index % e.count + 1} of ${e.count}: ${e.name}`); DRIVE.camInit = false; for (const a of DRIVE.cars) a.snap = true; DRIVE.ballSnap = true; capture(false); DRIVE.ball.visible = true; $('goalBanner').hidden = true; break;
+      case 'trainingResult': if (!e.scored) toast('Missed: next shot'); break;
+      case 'end': showResults(e); break;
+    }
+  }
+  m.events.length = 0;
+}
+function resetBallSolo() { const m = DRIVE.match; if (!m || !m.mode.solo) return; if (m.mode.training) m.trainingSetup(m.trainIndex); else { DRIVE.sim.resetBall(); DRIVE.ballSnap = true; } handleEvents(); capture(false); DRIVE.ball.visible = true; }
+function setUnlimited(v) {
+  DRIVE.unlimited = v; if (DRIVE.sim) DRIVE.sim.cars.forEach((c, i) => { c.unlimited = v && i === DRIVE.me; });
+  $('tInf').setAttribute('aria-pressed', v);
+}
+function toggleBallCam() { DRIVE.ballCam = !DRIVE.ballCam; $('tBall').setAttribute('aria-pressed', DRIVE.ballCam); $('mBall').setAttribute('aria-pressed', DRIVE.ballCam); }
+
+// ---- menu, pause, results ----
+const MODE_CARDS = [['duel', 'Duel against one practice bot'], ['doubles', 'You and a bot against two bots'], ['standard', 'Three a side'], ['free', 'Just you and the ball, no clock'], ['training', '5 saved shots at the orange net']];
+$('modeList').innerHTML = MODE_CARDS.map(([id, sub]) => `<button data-mode="${id}"><b>${MODES[id].name}</b><span>${sub}</span></button>`).join('');
+$('modeList').querySelectorAll('button').forEach(b => b.onclick = () => { sound.unlock(); sound.setVolume(SET.vol); startMatch(b.dataset.mode); });
+function showMenu(pause) {
+  $('menuTitle').textContent = pause ? 'Paused' : 'Play';
+  $('menuSub').textContent = pause ? 'Pick up where you left off, restart, or start another mode.' : 'Pick a mode. You drive the car picked in the car bar, on the blue team; bots fill the other seats.';
+  $('pauseRow').hidden = !pause; $('mRestart').hidden = !!DRIVE.net; $('mResume').textContent = DRIVE.net ? 'Back to the match' : 'Resume';
+  $('menuSub').textContent = DRIVE.net && pause ? 'The match keeps running on the server. Starting another mode leaves it.' : $('menuSub').textContent;
+  $('online').hidden = !SERVER; $('menu').hidden = false;
+}
+function togglePause() {
+  if (state.mode !== 'drive' || !DRIVE.match) return;
+  if (!$('results').hidden) return;
+  if ($('menu').hidden) { DRIVE.paused = !DRIVE.net; showMenu(true); } else if (DRIVE.match.phase !== 'ended') { DRIVE.paused = false; $('menu').hidden = true; }
+}
+$('mResume').onclick = () => { DRIVE.paused = false; $('menu').hidden = true; };
+$('mRestart').onclick = () => startMatch(DRIVE.modeId);
+$('mExit').onclick = () => setMode('arena');
+$('rAgain').onclick = () => { if (DRIVE.net && NET.lastMode) { $('results').hidden = true; showMenu(false); netJoin({ t: 'queue', mode: NET.lastMode, ranked: !!NET.lastRanked }); } else startMatch(DRIVE.modeId); };
+$('rModes').onclick = () => { $('results').hidden = true; showMenu(false); };
+$('tMenu').onclick = $('mMenu').onclick = () => togglePause();
+$('tReset').onclick = () => resetBallSolo();
+function showResults(r) {
+  const mine = DRIVE.cars[DRIVE.me] ? DRIVE.cars[DRIVE.me].team : 'blue', won = r.winner === mine;
+  $('resTitle').textContent = r.winner ? (won ? 'You win' : 'You lose') : 'Draw';
+  $('resSub').textContent = `Blue ${r.score.blue}, Orange ${r.score.orange}${r.overtime ? ', after overtime' : ''}. MVP: ${carName(r.mvp)}.`;
+  const rows = [...r.stats].sort((a, b) => (a.team === b.team ? b.points - a.points : a.team === 'blue' ? -1 : 1));
+  const tb = $('resTable').tBodies[0]; tb.textContent = '';
+  for (const s of rows) {
+    const tr = tb.insertRow(); tr.className = (s.team === 'blue' ? 'b' : 'o') + (s.car === DRIVE.me ? ' me' : ''); tr.dataset.car = s.car;
+    const c0 = tr.insertCell(); c0.textContent = carName(s.car); if (s.car === r.mvp) { const m = document.createElement('span'); m.className = 'mvp'; m.textContent = 'MVP'; c0.append(m); }
+    for (const v of [s.points, s.goals, s.assists, s.saves, s.shots, s.demos]) tr.insertCell().textContent = v;
+  }
+  $('results').hidden = false; $('replayTag').hidden = true; $('goalBanner').hidden = true;
+  const ranked = !!(DRIVE.net && DRIVE.net.ranked); $('resRating').hidden = true;
+  if (ranked) { if (NET.lastRating && NET.lastRating.match === NET.matchId) showRating(NET.lastRating); else { $('resRating').textContent = 'Updating your rating…'; $('resRating').hidden = false; } }
+  addReportButtons();
+}
+
+// ---- online (Phase 6): the game server runs the match; this page predicts its own car with NetClient ----
+const NET = { ws: null, name: '', names: null, lastMode: null };
+try { NET.name = localStorage.getItem('carsoccer.name') || ''; } catch (e) { }
+$('oName').value = NET.name;
+$('onlineList').innerHTML = [['duel', 'Quick 1v1'], ['doubles', 'Quick 2v2'], ['standard', 'Quick 3v3']].map(([id, t]) => `<button data-online="${id}"><b>${t}</b><span>Bots take empty seats after 8 s</span></button>`).join('');
+const netSend = o => { if (NET.ws && NET.ws.readyState === 1) NET.ws.send(typeof o === 'string' || o instanceof ArrayBuffer ? o : JSON.stringify(o)); };
+const setStatus = t => { $('oStatus').textContent = t; };
+function netConnect() {
+  return new Promise((res, rej) => {
+    if (NET.ws && NET.ws.readyState === 1) return res();
+    const ws = new WebSocket(BASE ? BASE.replace(/^https/, 'wss') + '/ws' : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); ws.binaryType = 'arraybuffer'; NET.ws = ws;
+    ws.onopen = () => res();
+    ws.onerror = () => rej(new Error('the game server could not be reached'));
+    ws.onclose = ev => { NET.ws = null; if (DRIVE.net) onlineEnded(ev.code === 4001 ? 'You signed in on another tab or device.' : 'The connection to the game server was lost.' + (NET.matchId ? ' Reopen Online to rejoin your ranked match.' : '')); else setStatus(''); };
+    ws.onmessage = ev => {
+      if (typeof ev.data !== 'string') { if (DRIVE.net) DRIVE.net.onBinary(ev.data); return; }
+      let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.t === 'welcome') { if (m.rejoin) { setStatus(`Your ranked ${MODES[m.rejoin.mode].name} match is still on.`); $('oActions').hidden = false; $('oStart').hidden = false; $('oStart').textContent = 'Rejoin ranked match'; NET.rejoin = true; } }
+      else if (m.t === 'queued') { setStatus(m.ranked ? `Ranked ${MODES[m.mode].name}: finding players near your rating (${m.waiting} of ${m.seats} here${m.seconds ? ', ' + m.seconds + ' s' : ''}).` : `Looking for players: ${m.waiting} of ${m.seats} here.` + (m.botsIn != null ? ` Bots take the empty seats in ${m.botsIn} s.` : '')); $('oActions').hidden = false; $('oStart').hidden = true; }
+      else if (m.t === 'ranked') NET.matchId = m.match;
+      else if (m.t === 'rating') showRating(m);
+      else if (m.t === 'lobby') { setStatus(`Private match ${m.code}, ${MODES[m.mode].name}: ${m.players.join(', ')}. ${m.host ? 'Start when everyone is in.' : 'Waiting for the host to start.'}`); $('oActions').hidden = false; $('oStart').hidden = !m.host; }
+      else if (m.t === 'error') setStatus(m.message);
+      else if (m.t === 'start') startOnline(m).catch(e => setStatus('Could not start: ' + e.message));
+      else if (m.t === 'events' && DRIVE.net) DRIVE.net.onControl(m);
+    };
+  });
+}
+async function netJoin(msg) {
+  sound.unlock(); sound.setVolume(SET.vol);
+  NET.name = $('oName').value.trim().slice(0, 20); try { localStorage.setItem('carsoccer.name', NET.name); } catch (e) { }
+  try { await netConnect(); } catch (e) { setStatus('The game server could not be reached.'); return; }
+  netSend({ t: 'hello', name: NET.name, design: state.car, loadout: MY.loadout }); netSend({ ...msg, design: state.car, loadout: MY.loadout });
+  setStatus('Connecting…');
+}
+$('onlineList').querySelectorAll('button').forEach(b => b.onclick = () => { NET.lastMode = b.dataset.online; NET.lastRanked = false; netJoin({ t: 'queue', mode: b.dataset.online }); });
+$('oJoin').onclick = () => { NET.lastMode = null; netJoin({ t: 'private', code: $('oCode').value, mode: $('oMode').value }); };
+$('oStart').onclick = () => { if (NET.rejoin) { NET.rejoin = false; $('oStart').textContent = 'Start now (bots fill empty seats)'; netSend({ t: 'rejoin' }); } else netSend({ t: 'startPrivate' }); };
+$('oCancel').onclick = () => { netSend({ t: 'leave' }); setStatus(''); $('oActions').hidden = true; };
+// what the page's HUD, events and replays need, read from the client's view of the server match
+class OnlineMatch {
+  constructor(c, w) { this.c = c; this.mode = MODES[w.mode]; this.modeId = w.mode; this.events = []; this.ring = []; this.replay = null; this.goalFrames = null; this.trainIndex = 0; }
+  get phase() { return this.c.phaseAt(this.c.tick); }
+  get phaseTime() { const v = this.c.view; return Math.max(0, v.phaseTime + (this.c.tick - v.snapTick) * K.dt); }
+  get score() { return this.c.view.score; }
+  get overtime() { return this.c.view.overtime; }
+  get clock() { const v = this.c.view, d = (this.c.tick - v.snapTick) * K.dt; return v.phase === 'live' ? (v.overtime ? v.clock + d : Math.max(0, v.clock - d)) : v.clock; }
+  clockText() { return Match.prototype.clockText.call(this); }
+  countdown() { return this.phase === 'countdown' ? Math.max(1, Math.ceil(3 - this.phaseTime)) : 0; }
+  skipReplay() { netSend({ t: 'skip' }); }
+  record() { const s = this.c.sim; this.ring.push({ cars: s.cars.map(c => ({ t: c.body.translation(), q: c.body.rotation(), on: !c.demolished, boost: c.boosting })), ball: { t: s.ball.translation(), q: s.ball.rotation(), on: s.ball.isEnabled() } }); if (this.ring.length > 330) this.ring.shift(); }
+}
+async function startOnline(w) {
+  await ensurePhysics();
+  leaveLocal();
+  const c = new NetClient(DRIVE.R, arenaPhys, w, b => netSend(b));
+  DRIVE.net = c; c.ranked = !!w.ranked; DRIVE.sim = c.sim; DRIVE.me = w.seat; DRIVE.bots = []; NET.names = w.names || null; if (!w.ranked) NET.matchId = null; NET.rejoin = false;
+  DRIVE.match = new OnlineMatch(c, w); DRIVE.modeId = w.mode;
+  DRIVE.cars = c.sim.cars.map((car, i) => bindCar(car, w.seats[i]));
+  setUnlimited(false); $('tInf').hidden = true; $('tReset').hidden = true;
+  DRIVE.acc = 0; DRIVE.paused = false; DRIVE.camInit = false; fx.clear(); resetPadVisuals();
+  DRIVE.hud = {}; $('feed').textContent = ''; for (const id of ['goalBanner', 'results', 'menu', 'replayTag']) $(id).hidden = true;
+  setStatus(''); $('oActions').hidden = true;
+  info(w.seats[w.seat].design, w.seats[w.seat].team); toast(`Online ${MODES[w.mode].name}: you are on ${w.seats[w.seat].team}`);
+}
+// stop whatever is running in Play (a local match or an online one) before starting something else
+function leaveLocal() {
+  if (DRIVE.net) { netSend({ t: 'leave' }); DRIVE.net = null; }
+  if (DRIVE.sim) { DRIVE.sim.world.free(); DRIVE.sim = null; }
+  for (const a of DRIVE.cars) playG.remove(a.holder); DRIVE.cars = [];
+}
+function onlineLeave() { netSend({ t: 'leave' }); DRIVE.net = null; if (DRIVE.sim) { DRIVE.sim.world.free(); DRIVE.sim = null; } for (const a of DRIVE.cars) playG.remove(a.holder); DRIVE.cars = []; DRIVE.match = null; }
+function onlineEnded(msg) { if (!DRIVE.net) return; DRIVE.net = null; startMatch('free'); showMenu(false); setStatus(msg); }
+// ---- garage: the player's loadout (Phase 8). Cosmetic only; saved here and, when logged in, to the account ----
+function saveLocalLoadout() { try { localStorage.setItem('carsoccer.loadout', JSON.stringify(MY.loadout)); localStorage.setItem('carsoccer.design', String(state.car)); } catch (e) { } }
+let syncTimer = null;
+function loadoutChanged() {
+  saveLocalLoadout(); renderCustom();
+  if (state.mode === 'garage') showGarageCar();
+  if (MY.account) { $('cSaved').textContent = 'Saving to your account…'; clearTimeout(syncTimer); syncTimer = setTimeout(syncLoadout, 600); }
+  else $('cSaved').textContent = SERVER && SERVER.accounts ? 'Saved in this browser. Log in (Drive → Online) to keep it on any device.' : 'Saved in this browser.';
+}
+async function syncLoadout() {
+  const r = await apiCall('PUT', 'api/loadout', { design: state.car, loadout: MY.loadout });
+  $('cSaved').textContent = r.ok ? 'Saved to your account.' : (r.data && r.data.error) || 'Could not save to your account; saved in this browser.';
+}
+function swatches(el, list, key, teamLabel) {
+  const cur = MY.loadout[key]; el.textContent = '';
+  if (teamLabel) { const b = document.createElement('button'); b.className = 'team'; b.textContent = 'Team'; b.title = 'Team color'; b.setAttribute('aria-pressed', cur === -1); b.onclick = () => { MY.loadout = normLoadout({ ...MY.loadout, [key]: -1 }); loadoutChanged(); }; el.append(b); }
+  list.forEach((col, i) => { const b = document.createElement('button'); b.style.background = col; b.title = b.ariaLabel = key === 'paint' ? `Shade ${i + 1}` : COLOR_NAMES[i]; b.setAttribute('aria-pressed', cur === i); b.onclick = () => { MY.loadout = normLoadout({ ...MY.loadout, [key]: i }); loadoutChanged(); }; el.append(b); });
+}
+function renderCustom() {
+  const team = state.mode === 'garage' ? state.team : 'blue';
+  swatches($('cPaint'), PAINTS[team], 'paint', false); $('cPaintName').textContent = team === 'blue' ? 'blue team shades' : 'orange team shades';
+  swatches($('cAccent'), COLORS, 'accent', true); swatches($('cCaliper'), COLORS, 'caliper', true); swatches($('cBoost'), COLORS, 'boost', true);
+  $('cRim').textContent = '';
+  for (const [k, name] of Object.entries(RIM_NAMES)) { const b = document.createElement('button'); b.textContent = name; b.setAttribute('aria-pressed', MY.loadout.rim === k); b.onclick = () => { MY.loadout = normLoadout({ ...MY.loadout, rim: k }); loadoutChanged(); }; $('cRim').append(b); }
+  if (document.activeElement !== $('cNum')) $('cNum').value = MY.loadout.number >= 0 ? MY.loadout.number : '';
+}
+$('cNum').addEventListener('change', () => { const v = $('cNum').value.trim(), n = v === '' ? -1 : Math.max(0, Math.min(99, Math.round(+v))); MY.loadout = normLoadout({ ...MY.loadout, number: Number.isFinite(n) ? n : -1 }); loadoutChanged(); });
+renderCustom();
+
+// ---- accounts (only when this page is served by a game server with a database) ----
+async function apiCall(method, path, body) {
+  try {
+    const r = await fetch(apiUrl(path), { method, credentials: BASE ? 'include' : 'same-origin', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+    let data = null; try { data = await r.json(); } catch (e) { }
+    return { ok: r.ok, status: r.status, data };
+  } catch (e) { return { ok: false, status: 0, data: { error: 'The game server could not be reached.' } }; }
+}
+const aMsg = t => { $('aMsg').textContent = t || ''; };
+let signUp = false;
+function setTab(up) { signUp = up; $('aTabIn').setAttribute('aria-pressed', !up); $('aTabUp').setAttribute('aria-pressed', up); $('aNameRow').hidden = !up; $('aGo').textContent = up ? 'Create account' : 'Log in'; $('aPass').autocomplete = up ? 'new-password' : 'current-password'; $('aPass').placeholder = up ? 'At least 10 characters' : ''; $('aForgot').hidden = up; aMsg('');
+  $('aHint').innerHTML = up ? 'By creating an account you agree to the <a href="privacy.html" target="_blank" rel="noopener">privacy policy</a> and <a href="terms.html" target="_blank" rel="noopener">terms</a>, and confirm you are 13 or older.' : 'Log in to play ranked, keep your car on any device, and get a rating.'; }
+$('aTabIn').onclick = () => setTab(false); $('aTabUp').onclick = () => setTab(true);
+const RANKED_NAMES = { duel: 'Ranked 1v1', doubles: 'Ranked 2v2', standard: 'Ranked 3v3' };
+function applyMe(d) {
+  MY.me = d; MY.account = d && d.account || null; MY.ratings = d && d.ratings || {};
+  $('acct').hidden = !(SERVER && SERVER.accounts); $('acctOut').hidden = !!MY.account; $('acctIn').hidden = !MY.account; $('oNameRow').hidden = !!MY.account;
+  if (!MY.account) return;
+  const a = MY.account; $('aWho').innerHTML = ''; const b = document.createElement('b'); b.textContent = a.name; const sm = document.createElement('small'); sm.textContent = ` · ${a.email}${a.verified ? '' : ' · email not confirmed yet'}`; $('aWho').append(b, sm);
+  $('aResend').hidden = a.verified;
+  $('rankedList').innerHTML = '';
+  for (const mode of (SERVER.ranked || [])) {
+    const r = MY.ratings[mode], btn = document.createElement('button'), t = document.createElement('b'), sp = document.createElement('span');
+    t.textContent = RANKED_NAMES[mode]; sp.textContent = !a.canRank ? 'Confirm your email first' : r ? `Rating ${r.rating}${r.provisional ? ' (provisional)' : ''} · ${r.wins} of ${r.games} won` : 'Unrated: your first games place you';
+    btn.append(t, sp); btn.disabled = !a.canRank; btn.onclick = () => { NET.lastMode = mode; NET.lastRanked = true; netJoin({ t: 'queue', mode, ranked: true }); };
+    $('rankedList').append(btn);
+  }
+  const rec = (d.recent || []).slice(0, 5);
+  $('aRecent').textContent = rec.length ? 'Recent ranked: ' + rec.map(m => `${RANKED_NAMES[m.mode].replace('Ranked ', '')} ${m.won ? 'win' : 'loss'} ${m.score.blue}-${m.score.orange}${m.change != null ? ` (${m.change > 0 ? '+' : ''}${m.change})` : ''}`).join(' · ') : '';
+}
+async function refreshMe() { if (!(SERVER && SERVER.accounts)) return; const r = await apiCall('GET', 'api/me'); applyMe(r.ok ? r.data : null); }
+// after logging in or out, the game connection is reopened so the server knows who this is
+function reconnectNet() { if (NET.ws && !DRIVE.net) { NET.ws.onclose = null; NET.ws.close(); NET.ws = null; } }
+$('aGo').onclick = async () => {
+  const email = $('aEmail').value.trim(), password = $('aPass').value;
+  if (!email || !password) return aMsg('Enter your email and password.');
+  $('aGo').disabled = true; aMsg(signUp ? 'Creating your account…' : 'Logging in…');
+  const r = await apiCall('POST', signUp ? 'api/signup' : 'api/login', signUp ? { email, password, name: $('aName').value.trim() } : { email, password });
+  $('aGo').disabled = false;
+  if (!r.ok) return aMsg((r.data && r.data.error) || 'That did not work. Try again.');
+  $('aPass').value = ''; applyMe(r.data); reconnectNet();
+  // the account's saved car wins; a new account takes the car built in this browser
+  const acc = r.data.account;
+  if (!sameLoadout(acc.loadout, null) || acc.design !== 0) { MY.loadout = normLoadout(acc.loadout); state.car = acc.design; saveLocalLoadout(); renderCustom(); }
+  else if (!sameLoadout(MY.loadout, null) || state.car !== 0) syncLoadout();
+  aMsg(signUp ? `Account created. We sent a confirmation link to ${acc.email}; confirm it to play ranked.` : `Welcome back, ${acc.name}.`);
+};
+$('aPass').addEventListener('keydown', e => { if (e.key === 'Enter') $('aGo').click(); });
+$('aForgot').onclick = async () => {
+  const email = $('aEmail').value.trim(); if (!email) return aMsg('Enter your email first, then press "Forgot password?".');
+  const r = await apiCall('POST', 'api/reset/request', { email }); aMsg((r.data && (r.data.message || r.data.error)) || 'Try again.');
+};
+$('aLogout').onclick = async () => { await apiCall('POST', 'api/logout', {}); applyMe(null); reconnectNet(); aMsg('Logged out.'); $('board').hidden = true; };
+$('aExport').onclick = async () => {
+  const r = await apiCall('GET', 'api/account/export'); if (!r.ok) return aMsg((r.data && r.data.error) || 'Try again.');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(r.data, null, 2)], { type: 'application/json' })); a.download = 'car-soccer-my-data.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$('aDelete').onclick = async () => {
+  if (!$('aDelPass').value) return aMsg('Enter your password to delete the account.');
+  const r = await apiCall('POST', 'api/account/delete', { password: $('aDelPass').value }); $('aDelPass').value = '';
+  if (!r.ok) return aMsg((r.data && r.data.error) || 'Try again.');
+  applyMe(null); reconnectNet(); aMsg('Your account and its ratings were deleted.');
+};
+$('aResend').onclick = async () => { const r = await apiCall('POST', 'api/verify/resend', {}); aMsg(r.ok ? 'Confirmation email sent.' : (r.data && r.data.error) || 'Try again.'); };
+$('aBoardBtn').onclick = async () => {
+  if (!$('board').hidden) { $('board').hidden = true; return; }
+  const mode = NET.lastRanked && NET.lastMode || 'duel', r = await apiCall('GET', 'api/leaderboard?mode=' + mode);
+  const box = $('board'); box.textContent = ''; box.hidden = false;
+  const h = document.createElement('div'); h.className = 'seg';
+  for (const m of SERVER.ranked) { const b = document.createElement('button'); b.textContent = RANKED_NAMES[m].replace('Ranked ', ''); b.setAttribute('aria-pressed', m === mode); b.onclick = () => { NET.lastMode = m; NET.lastRanked = true; box.hidden = true; $('aBoardBtn').click(); }; h.append(b); }
+  box.append(h);
+  const rows = r.ok ? r.data.players : [];
+  if (!rows.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Nobody is ranked here yet: ratings show once they settle after a few games.'; box.append(p); return; }
+  const tb = document.createElement('table'); for (const pl of rows) { const tr = tb.insertRow(); tr.insertCell().textContent = pl.rank; tr.insertCell().textContent = pl.name; tr.insertCell().textContent = pl.rating; } box.append(tb);
+};
+// password reset: the emailed link opens the page at #reset=<token>
+const resetToken = (location.hash.match(/reset=([\w-]{20,100})/) || [])[1] || null;
+$('rGo').onclick = async () => {
+  const r = await apiCall('POST', 'api/reset', { token: resetToken, password: $('rPass').value });
+  if (!r.ok) return aMsg((r.data && r.data.error) || 'Try again.');
+  $('resetBox').hidden = true; $('rPass').value = ''; history.replaceState(null, '', location.pathname + '#drive'); applyMe(r.data); reconnectNet(); aMsg('Password changed. Other devices were logged out.');
+};
+async function accountsInit() {
+  if (!(SERVER && SERVER.accounts)) return;
+  await refreshMe();
+  const q = new URLSearchParams(location.search);
+  if (q.has('verified')) { toast(q.get('verified') === '1' ? 'Email confirmed: ranked is open.' : 'That confirmation link has expired or was already used.'); history.replaceState(null, '', location.pathname + location.hash); }
+  if (resetToken) { $('resetBox').hidden = false; aMsg('Choose a new password.'); if (state.mode !== 'drive') await setMode('drive'); showMenu(false); }
+}
+
+// ---- ranked results and reports ----
+function showRating(m) {
+  NET.lastRating = m; const el = $('resRating');
+  el.textContent = `${RANKED_NAMES[m.mode]}: rating ${m.before} → ${m.after} (${m.change > 0 ? '+' : ''}${m.change})${m.provisional ? ', provisional while it settles' : ''}`;
+  el.hidden = false; refreshMe();
+}
+let reportSeat = -1;
+function addReportButtons() {
+  $('repBox').hidden = true;
+  if (!(DRIVE.net && NET.matchId && MY.account)) return;
+  [...$('resTable').tBodies[0].rows].forEach(tr => {
+    const seat = +tr.dataset.car; if (!(seat >= 0) || seat === DRIVE.me || !(NET.names && NET.names[seat])) return;
+    const b = document.createElement('button'); b.className = 'rep'; b.textContent = 'Report'; b.title = 'Report this player';
+    b.onclick = () => { reportSeat = seat; $('repWho').textContent = `Report ${NET.names[seat]} for:`; $('repBox').hidden = false; };
+    tr.cells[0].append(b);
+  });
+}
+$('repCancel').onclick = () => { $('repBox').hidden = true; };
+serverCheck.then(() => accountsInit()).catch(() => { });
+// installable app (Phase 9): only when a game server serves the page (an artifact preview has no service worker scope)
+serverCheck.then(() => {
+  if (!SERVER) return;
+  const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest'; document.head.append(l);
+  const m = document.createElement('meta'); m.name = 'theme-color'; m.content = '#0b1020'; document.head.append(m);
+  if (!('serviceWorker' in navigator) || !(location.protocol === 'https:' || location.hostname === 'localhost')) return;
+  // what the page has loaded, plus what it loads only later (physics when a match starts, the learning bot's weights, the map)
+  const later = () => { const u = [new URL(MAP_URL, location.href).href, new URL('bot-policy.json', location.href).href]; try { u.push(import.meta.resolve('@dimforge/rapier3d-compat')); } catch (e) { } return u; };
+  const keep = () => navigator.serviceWorker.ready.then(reg => reg.active && reg.active.postMessage({ t: 'keep', urls: [location.href.split('#')[0], ...later(), ...performance.getEntriesByType('resource').map(e => e.name)] }));
+  navigator.serviceWorker.register('sw.js').then(() => { keep(); mapPromise ? mapPromise.then(keep, () => { }) : setTimeout(keep, 30000); }).catch(() => { });
+});
+$('repSend').onclick = async () => {
+  const r = await apiCall('POST', 'api/report', { match: NET.matchId, seat: reportSeat, reason: $('repReason').value });
+  $('repBox').hidden = true; toast(r.ok ? 'Report sent. Thanks: moderators review every report.' : (r.data && r.data.error) || 'The report could not be sent.');
+};
+
+// one frame online: predict, then hand server events and our own hits to the page
+function stepOnline(dt, inp) {
+  const c = DRIVE.net, m = DRIVE.match;
+  c.update(dt, tapJump ? Object.assign({}, inp, { jump: true }) : inp); tapJump = false;
+  for (const e of c.events.splice(0)) {
+    if (e.type === 'goal') m.goalFrames = m.ring.slice(-300);
+    if (e.type === 'phase' && e.phase === 'replay') m.replay = { frames: m.goalFrames || m.ring.slice(-300), fps: 60 };
+    if (e.type === 'demolition' || e.type === 'kickoff' || e.type === 'goal') DRIVE.ballSnap = true;
+    m.events.push(e);
+  }
+  for (const e of c.local.splice(0)) m.events.push(e.type === 'hit' ? { ...e, speed: e.relSpeed } : e);
+  handleEvents();
+  // draw where the client says, eased over corrections: between the last two ticks plus the easing offset
+  c.sim.cars.forEach((car, i) => { const a = DRIVE.cars[i], b = car.body, o = c.offsets[i], v = b.linvel(), p = b.translation();
+    a.curP.set(p.x + o.x, p.y + o.y, p.z + o.z); a.prevP.set(a.curP.x - v.x * K.dt, a.curP.y - v.y * K.dt, a.curP.z - v.z * K.dt); a.curQ.copy(b.rotation()); a.prevQ.copy(a.curQ); });
+  const bb = c.sim.ball, bo = c.ballOffset, bv = bb.linvel(), bp = bb.translation();
+  DRIVE.ballCurP.set(bp.x + bo.x, bp.y + bo.y, bp.z + bo.z); DRIVE.ballPrevP.set(DRIVE.ballCurP.x - bv.x * K.dt, DRIVE.ballCurP.y - bv.y * K.dt, DRIVE.ballCurP.z - bv.z * K.dt); DRIVE.ballCurQ.copy(bb.rotation()); DRIVE.ballPrevQ.copy(DRIVE.ballCurQ);
+  DRIVE.acc = c.acc;
+  m.record();
+}
+
+// ---- visuals ----
+const _n = new THREE.Vector3(), _w = new THREE.Vector3();
+function syncDrive(dt) {
+  const m = DRIVE.match, t = clock.elapsedTime;
+  if (m.phase === 'replay') { syncReplay(); updateHud(); return; }
+  const alpha = DRIVE.acc / K.dt;
+  for (const a of DRIVE.cars) {
+    const c = a.sim;
+    if (c.demolished) { a.holder.visible = false; a.lastContacts = 4; continue; }
+    a.holder.visible = true;
+    a.holder.position.lerpVectors(a.prevP, a.curP, alpha); a.holder.quaternion.slerpQuaternions(a.prevQ, a.curQ, alpha);
+    const v = c.body.linvel(), f = _a.set(0, 0, 1).applyQuaternion(a.holder.quaternion), vF = v.x * f.x + v.y * f.y + v.z * f.z;
+    a.vSpin = c.contacts > 0 ? vF : a.vSpin * Math.exp(-0.7 * dt);
+    a.steer += (c.steerVis - a.steer) * (1 - Math.exp(-14 * dt));
+    const steerAng = -a.steer * Math.atan(a.wheelbase * tableAt(K.curvature, Math.abs(vF)));
+    for (const wv of a.wheelVis) {
+      wv.g.position.y = wv.y0 + (K.suspTravel - wv.w.springLen); // the wheel hangs where its spring is
+      if (wv.w.front) wv.g.rotation.y = wv.ry0 + steerAng;
+      if (wv.spin) wv.spin.rotation.x += wv.sign * a.vSpin / wv.w.r * dt;
+    }
+    a.flames.forEach((fl, i) => { fl.visible = c.boosting; if (c.boosting) fl.scale.set(1, 1, (c.supersonic ? 0.86 : 0.66) + 0.12 * Math.sin(t * 38 + i * 2.1) + 0.06 * Math.sin(t * 71 + i)); });
+    // boost exhaust, supersonic streaks
+    if (c.boosting && dt > 0) { const back = _b.set(0, 0, -1).applyQuaternion(a.holder.quaternion); for (const nz of a.nozzles) fx.trail(nz.getWorldPosition(_c), back, v, a.boostCol, c.supersonic); }
+    fx.updateStreaks(a.streaks, c.supersonic, dt, t);
+    // landings: dust on the floor, sparks on walls and the ceiling, a thud for your own car
+    if (a.lastContacts === 0 && c.contacts >= 3) {
+      let nn = 0; _n.set(0, 0, 0); _w.set(0, 0, 0);
+      for (const wv of a.wheelVis) if (wv.w.contact && wv.w.normal) { _n.add(_e.set(wv.w.normal.x, wv.w.normal.y, wv.w.normal.z)); nn++; }
+      if (nn) { _n.normalize(); const into = -(a.lastVel.x * _n.x + a.lastVel.y * _n.y + a.lastVel.z * _n.z);
+        if (into > 5) { const p = a.holder.position; if (_n.y > 0.7) fx.dust(p, _n, Math.min(2, into / 12)); else fx.sparks(_f.copy(p).addScaledVector(_n, 0.3), _n, v, Math.min(40, 10 + into * 1.5)); if (a === DRIVE.cars[DRIVE.me]) sound.thud(into / 25); } }
+    }
+    a.lastContacts = c.contacts; a.lastVel.set(v.x, v.y, v.z);
+    a.shadow += ((c.contacts / 4) * 0.7 - a.shadow) * (1 - Math.exp(-10 * dt)); a.blobM.material.opacity = a.shadow;
+    a.hl.visible = state.hit;
+  }
+  syncPads(dt);
+  const ball = DRIVE.ball, shadow = DRIVE.ballShadow;
+  if (DRIVE.sim.ball.isEnabled() && m.phase !== 'goal') {
+    ball.visible = true;
+    ball.position.lerpVectors(DRIVE.ballPrevP, DRIVE.ballCurP, alpha); ball.quaternion.slerpQuaternions(DRIVE.ballPrevQ, DRIVE.ballCurQ, alpha);
+    const h = Math.max(0, ball.position.y - 3.2), sc = 1 + h / 60;
+    shadow.position.set(ball.position.x, 0.06, ball.position.z); shadow.scale.set(sc, sc, 1);
+    shadow.material.opacity = 0.75 * THREE.MathUtils.clamp(1 - h / 45, 0, 1);
+    shadow.visible = Math.abs(ball.position.x) < 108 && Math.abs(ball.position.z) < 160;
+  } else { ball.visible = false; shadow.visible = false; }
+  updateHud();
+}
+// replays play back the last 5 s before the goal from the match's ring of frames
+function syncReplay() {
+  const m = DRIVE.match; if (!m.replay) return; const fr = m.replay.frames, f = fr[Math.min(fr.length - 1, Math.floor(m.phaseTime * (m.replay.fps || 120)))];
+  if (!f) return;
+  f.cars.forEach((fc, i) => { const a = DRIVE.cars[i]; a.holder.visible = fc.on; a.holder.position.copy(fc.t); a.holder.quaternion.copy(fc.q); a.flames.forEach(fl => fl.visible = fc.boost); a.streaks.lines.visible = false; });
+  DRIVE.ball.visible = f.ball.on; DRIVE.ball.position.copy(f.ball.t); DRIVE.ball.quaternion.copy(f.ball.q);
+  DRIVE.ballShadow.visible = f.ball.on; DRIVE.ballShadow.position.set(f.ball.t.x, 0.06, f.ball.t.z);
+}
+function updateHud() {
+  const m = DRIVE.match, me = DRIVE.sim.cars[DRIVE.me], hud = DRIVE.hud;
+  const lv = me.body.linvel(), spd = me.demolished || m.phase === 'replay' ? 0 : Math.round(Math.hypot(lv.x, lv.y, lv.z) * 3.6);
+  if (spd !== hud.spd) { hud.spd = spd; $('spd').textContent = spd; }
+  const bAmt = me.unlimited ? 100 : Math.floor(me.boost);
+  if (bAmt !== hud.b || me.unlimited !== hud.inf) { hud.b = bAmt; hud.inf = me.unlimited; $('bNum').textContent = me.unlimited ? '∞' : bAmt; const arc = $('bArc'); arc.setAttribute('stroke-dasharray', `${bAmt} 100`); arc.style.opacity = bAmt > 0 ? 1 : 0; }
+  if (me.supersonic !== hud.ss) { hud.ss = me.supersonic; $('ss').style.visibility = me.supersonic ? 'visible' : 'hidden'; }
+  const clockText = m.mode.freeplay ? 'Free play' : m.mode.training ? `Shot ${m.trainIndex % TRAINING_PACK.length + 1}/${TRAINING_PACK.length}` : m.clockText();
+  if (clockText !== hud.clock) { hud.clock = clockText; $('sClock').textContent = clockText; }
+  const sc = m.score.blue + '-' + m.score.orange;
+  if (sc !== hud.sc) { hud.sc = sc; $('sB').textContent = m.score.blue; $('sO').textContent = m.score.orange; $('sB').hidden = $('sO').hidden = m.mode.solo; }
+  const n = m.countdown(); const txt = n ? String(n) : m.phase === 'live' && DRIVE.sim.time < (DRIVE.goUntil || 0) ? 'Go!' : '';
+  if (txt !== hud.count) { hud.count = txt; $('count').textContent = txt; $('count').hidden = !txt; if (n && n !== DRIVE.lastCount) sound.beep(false); DRIVE.lastCount = n; }
+}
+function turnToward(v, target, up, t) {
+  const ang = v.angleTo(target); if (ang < 1e-5) { v.copy(target); return; }
+  const axis = _x.crossVectors(v, target); if (axis.lengthSq() < 1e-10) axis.copy(up); axis.normalize();
+  v.applyAxisAngle(axis, ang * t);
+}
+// car cam and ball cam with the player's settings: behind the car, never through a wall, the car always in frame
+function driveCamera(dt) {
+  const m = DRIVE.match;
+  if (m.phase === 'replay') return replayCamera(dt);
+  const a = DRIVE.cars[DRIVE.me], c = a.sim; if (!c || c.demolished) return;
+  const P = a.holder.position, Q = a.holder.quaternion;
+  const carUp = _a.set(0, 1, 0).applyQuaternion(Q), carFwd = _b.set(0, 0, 1).applyQuaternion(Q);
+  const grounded = c.contacts >= 3, init = !DRIVE.camInit;
+  // N: the side the camera sits on (the surface while driving, the sky while flying); U: screen up, which leans
+  // with a wall but never turns upside down, so on the ceiling the camera hangs below the car, upright
+  const wantN = grounded ? carUp : WORLD_UP;
+  const wantU = _c.copy(WORLD_UP); if (grounded && carUp.y > -0.3) wantU.lerp(carUp, 0.6).normalize();
+  if (init) { DRIVE.N.copy(wantN); DRIVE.U.copy(wantU); }
+  else { turnToward(DRIVE.N, wantN, DRIVE.H, 1 - Math.exp(-6 * dt)); DRIVE.N.normalize(); DRIVE.U.lerp(wantU, 1 - Math.exp(-5 * dt)).normalize(); }
+  const U = DRIVE.U, N = DRIVE.N, bp = DRIVE.ball.position, ballOn = DRIVE.ball.visible;
+  const wantH = _d;
+  if (DRIVE.ballCam && ballOn) wantH.subVectors(bp, P);
+  else if (grounded) wantH.copy(carFwd);
+  else { const v = c.body.linvel(); wantH.set(v.x, v.y, v.z); if (wantH.lengthSq() < 25) wantH.copy(carFwd); }
+  wantH.addScaledVector(N, -wantH.dot(N));
+  // swivel speed sets how fast the camera swings round; stiffness how tightly it holds the car at speed
+  if (wantH.lengthSq() > 1e-4) { wantH.normalize(); if (init) DRIVE.H.copy(wantH); else turnToward(DRIVE.H, wantH, N, 1 - Math.exp(-(DRIVE.ballCam ? SET.swivel * 1.2 : 4 + SET.swivel * 0.8) * dt)); }
+  DRIVE.H.addScaledVector(N, -DRIVE.H.dot(N)); if (DRIVE.H.lengthSq() < 1e-6) DRIVE.H.copy(carFwd).addScaledVector(N, -carFwd.dot(N)); DRIVE.H.normalize();
+  const H = DRIVE.H, ang0 = THREE.MathUtils.degToRad(-SET.angle);
+  let wantPitch = ang0;
+  if (DRIVE.ballCam && ballOn) { const d = _e.subVectors(bp, P), up = d.dot(N), flat = Math.sqrt(Math.max(1e-6, d.lengthSq() - up * up)); wantPitch = THREE.MathUtils.clamp(Math.atan2(up, flat) * 0.5, -0.12, 0.42) + ang0; }
+  DRIVE.pitch = init ? wantPitch : DRIVE.pitch + (wantPitch - DRIVE.pitch) * (1 - Math.exp(-5 * dt));
+  const lv = c.body.linvel(), speed = Math.hypot(lv.x, lv.y, lv.z);
+  const tall = camera.aspect < 1 ? 0.85 : 1;
+  const dist = (SET.dist * 0.03 + (1 - SET.stiff) * 3 * Math.min(1, speed / 69)) * tall, height = SET.height * 0.03 * tall; // the reference game's units (uu) at our scale
+  const back = _e.copy(H).multiplyScalar(-Math.cos(DRIVE.pitch)).addScaledVector(N, -Math.sin(DRIVE.pitch));
+  const origin = _f.copy(P).addScaledVector(carUp, c.dims.H * 0.5), camPos = _g.copy(P).addScaledVector(N, height).addScaledVector(back, dist);
+  const dir = _h.subVectors(camPos, origin), len = dir.length(); dir.divideScalar(len);
+  const R = DRIVE.R, hit = DRIVE.sim.world.castRay(new R.Ray(origin, dir), len + 0.6, true, R.QueryFilterFlags.EXCLUDE_DYNAMIC);
+  if (hit) camPos.copy(origin).addScaledVector(dir, Math.max(0.4, hit.timeOfImpact - 0.6));
+  camera.position.copy(camPos); camera.up.copy(U);
+  const carT = _i.copy(P).addScaledVector(N, 1.3).addScaledVector(H, 3.5);
+  const look = _j.subVectors(carT, camPos).normalize();
+  if (DRIVE.ballCam && ballOn) { // aim at the ball, but turn no further than keeps the car on screen
+    const vf = THREE.MathUtils.degToRad(camera.fov), hf = 2 * Math.atan(Math.tan(vf / 2) * camera.aspect);
+    const toBall = _k.subVectors(bp, camPos).normalize(), maxA = Math.min(vf, hf) * 0.36, ang = look.angleTo(toBall);
+    if (ang <= maxA) look.copy(toBall); else { _q.setFromUnitVectors(look, toBall); _q2.identity().slerp(_q, maxA / ang); look.applyQuaternion(_q2); }
+  }
+  camera.lookAt(_k.copy(camPos).add(look));
+  DRIVE.camInit = true;
+}
+// replay camera: high and to the side of the ball, easing after it like a broadcast camera
+function replayCamera(dt) {
+  const bp = DRIVE.ball.visible ? DRIVE.ball.position : (DRIVE.replayCam ? DRIVE.replayCam.look : DRIVE.ball.position);
+  const side = bp.x >= 0 ? 1 : -1, want = _a.set(bp.x + side * 34, Math.max(14, bp.y + 12), bp.z - Math.sign(bp.z || 1) * 30);
+  if (!DRIVE.replayCam) DRIVE.replayCam = { pos: want.clone(), look: bp.clone() };
+  const rc = DRIVE.replayCam, k = 1 - Math.exp(-2.5 * dt);
+  rc.pos.lerp(want, k); rc.look.lerp(bp, 1 - Math.exp(-6 * dt));
+  camera.up.set(0, 1, 0); camera.position.copy(rc.pos); camera.lookAt(rc.look);
+}
+function placeLineup() {
+  if (DRIVE.match) { DRIVE.paused = true; }
+  playG.visible = false; lineupG.visible = true; fx.clear(); resetPadVisuals();
+  for (const id of ['menu', 'results', 'count', 'replayTag', 'goalBanner']) $(id).hidden = true;
+  applyToggles();
+}
+function layoutDrive() {
+  const d = state.mode === 'drive', compact = touchUI.on || innerWidth <= 860;
+  $('dhud').hidden = !d; $('score').hidden = !d; if (!d) $('goalBanner').hidden = true; $('dmini').hidden = !(d && compact); $('touch').hidden = !(d && touchUI.on);
+  $('panel').hidden = d && compact; $('cars').hidden = d && compact; $('title').hidden = d && compact;
+  const showHint = d && touchUI.on && innerHeight > innerWidth && !DRIVE.hintDone;
+  $('hint').hidden = !showHint;
+  if (showHint && !DRIVE.hintTimer) DRIVE.hintTimer = setTimeout(() => { DRIVE.hintDone = true; $('hint').hidden = true; }, 5000);
+}
+// touch: a floating stick on the left, Jump / Boost / Drift on the right
+{
+  const zone = $('stickZone'), base = $('stickBase'), knob = $('stickKnob'); let sid = null, cx = 0, cy = 0;
+  const move = e => { const Rr = 56; let dx = e.clientX - cx, dy = e.clientY - cy; const m = Math.hypot(dx, dy); if (m > Rr) { dx *= Rr / m; dy *= Rr / m; } knob.style.transform = `translate(${dx}px,${dy}px)`; let x = dx / Rr, y = dy / Rr; if (Math.hypot(x, y) < 0.18) { x = 0; y = 0; } touch.x = x; touch.y = y; };
+  zone.addEventListener('pointerdown', e => { if (sid !== null) return; e.preventDefault(); sound.unlock(); sid = e.pointerId; zone.setPointerCapture(sid); const r = zone.getBoundingClientRect(); cx = e.clientX; cy = e.clientY; base.style.left = (cx - r.left) + 'px'; base.style.top = (cy - r.top) + 'px'; touch.active = true; move(e); });
+  zone.addEventListener('pointermove', e => { if (e.pointerId === sid) move(e); });
+  const end = e => { if (e.pointerId !== sid) return; sid = null; touch.active = false; touch.x = touch.y = 0; knob.style.transform = ''; };
+  zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
+  const hold = (id, key) => { const el = $(id);
+    el.addEventListener('pointerdown', e => { e.preventDefault(); sound.unlock(); el.setPointerCapture(e.pointerId); touch[key] = true; el.classList.add('on'); if (key === 'jump') { tapJump = true; if (DRIVE.match && DRIVE.match.phase === 'replay') DRIVE.match.skipReplay(); } });
+    const off = () => { touch[key] = false; el.classList.remove('on'); };
+    el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('contextmenu', e => e.preventDefault()); };
+  hold('bJump', 'jump'); hold('bBoost', 'boost'); hold('bDrift', 'drift');
+  addEventListener('touchstart', () => { if (!touchUI.on) { touchUI.on = true; layoutDrive(); } }, { passive: true });
+}
+renderer.domElement.addEventListener('pointerdown', e => { if (state.mode !== 'drive' || e.pointerType === 'touch') return; sound.unlock(); if (e.button === 0) mouse.boost = true; if (e.button === 2) { mouse.jump = true; tapJump = true; } });
+addEventListener('pointerup', e => { if (e.button === 0) mouse.boost = false; if (e.button === 2) mouse.jump = false; });
+renderer.domElement.addEventListener('contextmenu', e => { if (state.mode === 'drive') e.preventDefault(); });
+addEventListener('blur', () => { held.clear(); mouse.boost = mouse.jump = false; });
+addEventListener('gamepadconnected', e => { padId = e.gamepad.id; padStatus(); });
+addEventListener('gamepaddisconnected', () => { padId = null; padStatus(); });
+
+// ---------- UI ----------
+function info(i, team) {
+  const car = getCar(i, team), d = car.userData, hb = d.hitbox, def = CARS[i];
+  $('name').textContent = def.name; $('role').textContent = def.role; $('blurb').textContent = def.blurb;
+  $('hL').textContent = hb.length.toFixed(2); $('hW').textContent = hb.width.toFixed(2); $('hH').textContent = hb.height.toFixed(2);
+  $('tris').textContent = (d.triangles / 1000).toFixed(0) + 'k triangles';
+  [...document.querySelectorAll('#cars button')].forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+}
+let garageSeq = 0;
+async function showGarageCar() {
+  const seq = ++garageSeq;
+  busy(`Building ${CARS[state.car].name}…`); await nextFrame();
+  if (seq !== garageSeq) return; // a newer choice came in while waiting: only the latest is built
+  const car = getCar(state.car, state.team, MY.loadout);
+  if (gCurrent) turntable.remove(gCurrent); if (gHit) turntable.remove(gHit);
+  gCurrent = car; turntable.add(car); gHit = hitboxLines(car, state.team); turntable.add(gHit);
+  gLights.forEach(l => l.parent && l.parent.remove(l)); gLights = [];
+  gParts = partsOf(car);
+  gParts.flames.forEach(f => { const l = new THREE.PointLight('#ffffff', 0, 2.5, 2); l.position.set(0, 0, -0.6); f.parent.add(l); gLights.push(l); });
+  info(state.car, state.team); applyToggles(); busy(null);
+}
+function applyToggles() {
+  const teamCol = t => t === 'blue' ? '#4fb6ff' : '#ff9a2e';
+  if (gHit) gHit.visible = state.hit;
+  gParts.flames.forEach(f => f.visible = state.boost);
+  gLights.forEach(l => { l.color.set(teamCol(state.team)); l.intensity = state.boost ? 1.2 : 0; });
+  for (const a of arenaCars) { a.hl.visible = state.hit; a.flames.forEach(f => f.visible = state.boost); }
+  $('teamBlue').setAttribute('aria-pressed', state.team === 'blue'); $('teamOrange').setAttribute('aria-pressed', state.team === 'orange');
+  $('tHit').setAttribute('aria-pressed', state.hit); $('tBoost').setAttribute('aria-pressed', state.boost); $('tSpin').setAttribute('aria-pressed', state.spin); $('tRot').setAttribute('aria-pressed', state.turn);
+}
+async function setMode(mode, push = true) {
+  if (mode === state.mode) return;
+  const from = state.mode;
+  if (from === 'garage' || from === 'arena') saved[from] = { p: camera.position.clone(), t: controls.target.clone() };
+  state.mode = mode; fly = null;
+  if (from === 'drive' && DRIVE.net) { onlineLeave(); }
+  if (from === 'drive') { controls.enabled = true; camera.up.set(0, 1, 0); held.clear(); mouse.boost = mouse.jump = false; placeLineup(); }
+  if (push && location.hash !== '#' + mode) history.replaceState(null, '', '#' + mode);
+  $('tGarage').setAttribute('aria-pressed', mode === 'garage'); $('tArena').setAttribute('aria-pressed', mode === 'arena'); $('tDrive').setAttribute('aria-pressed', mode === 'drive');
+  $('where').textContent = mode === 'garage' ? 'Garage' : mode === 'arena' ? 'Arena: Meridian Dome' : 'Drive: Meridian Dome';
+  const drive = mode === 'drive';
+  $('custom').hidden = mode !== 'garage'; $('teamRow').hidden = mode !== 'garage'; $('tRot').hidden = mode !== 'garage'; $('cams').hidden = mode !== 'arena'; $('lineup').hidden = mode !== 'arena';
+  $('drive').hidden = !drive; $('tBoost').hidden = drive; $('tSpin').hidden = drive; $('blurb').hidden = drive;
+  document.querySelector('#panel .stats').hidden = drive; document.querySelector('#panel .meta').hidden = drive; document.body.classList.toggle('driving', drive);
+  $('keys').textContent = mode === 'garage' ? 'Drag to orbit, scroll to zoom. Keys: 1 to 4 cars, T team, H hitbox, B boost, A arena, D drive.' : mode === 'arena' ? 'Drag to orbit, scroll to zoom. Pick a car below to fly to it. Keys: 1 to 4 cars, H hitbox, B boost, G garage, D drive.' : 'Pick a mode in the menu (Esc). You drive the car picked below; bots fill the other seats. H shows hitboxes.';
+  layoutDrive();
+  if (drive) {
+    camera.fov = driveFov(); camera.near = 0.1; camera.far = 9000; camera.updateProjectionMatrix();
+    controls.enabled = false; controls.autoRotate = false;
+    try {
+      if (!map) busy('Loading the arena…', 0);
+      await ensurePhysics();
+      if (state.mode !== 'drive') return;
+      busy(null); info(state.car, 'blue');
+      lineupG.visible = false; playG.visible = true;
+      if (!DRIVE.match) startMatch('free'); // something to look at behind the menu
+      DRIVE.paused = DRIVE.match.phase !== 'ended'; showMenu(false);
+      if (SERVER && !NET.ws) setStatus(`Game server online: ${SERVER.players} player(s), ${SERVER.rooms} match(es).`);
+    } catch (e) { if (state.mode === 'drive') fail('Play could not start: ' + (e && e.message ? e.message : e)); }
+    return;
+  }
+  if (mode === 'garage') {
+    camera.fov = 32; camera.near = 0.1; camera.far = 100; camera.updateProjectionMatrix();
+    controls.minDistance = 4; controls.maxPolarAngle = Math.PI * 0.49; controls.autoRotate = state.turn; controls.autoRotateSpeed = 0.6;
+    if (saved.garage) { camera.position.copy(saved.garage.p); controls.target.copy(saved.garage.t); controls.maxDistance = Math.max(18, camera.position.distanceTo(controls.target) * 1.6); } else { camera.position.set(7.2, 2.9, 7.6); garageDistance(true); }
+    info(state.car, state.team); busy(null);
+  } else {
+    camera.fov = 45; camera.near = 1; camera.far = 9000; camera.updateProjectionMatrix();
+    controls.minDistance = 5; controls.maxDistance = 1500; controls.maxPolarAngle = Math.PI * 0.495; controls.autoRotate = false;
+    if (saved.arena) { camera.position.copy(saved.arena.p); controls.target.copy(saved.arena.t); } else { camera.position.set(...CAMS.broadcast[0]); controls.target.set(...CAMS.broadcast[1]); }
+    try {
+      if (!map) busy('Loading the arena…', 0);
+      await loadArena(); await buildLineup(); busy(null);
+      info(state.car, LINEUP.find(l => l.car === state.car).team);
+      if (!saved.arena) { const v = chaseView(state.car); if (v) { camera.position.set(...v[0]); controls.target.set(...v[1]); } }
+    } catch (e) { fail('The arena could not load: ' + (e && e.message ? e.message : e)); }
+  }
+  controls.update();
+}
+
+const carsBar = $('cars');
+CARS.forEach((c, i) => {
+  const b = document.createElement('button'); b.dataset.i = i;
+  b.innerHTML = '<b></b><span></span>'; b.querySelector('b').textContent = c.name; b.querySelector('span').textContent = c.role;
+  b.onclick = () => pickCar(i); carsBar.appendChild(b);
+});
+function pickCar(i) {
+  state.car = i; saveLocalLoadout(); if (MY.account) { clearTimeout(syncTimer); syncTimer = setTimeout(syncLoadout, 600); }
+  if (state.mode === 'garage') showGarageCar();
+  else if (state.mode === 'drive') { info(i, 'blue'); toast(CARS[i].name + ' is yours from the next match'); }
+  else { info(i, LINEUP.find(l => l.car === i).team); focusArenaCar(i); }
+}
+$('tGarage').onclick = () => setMode('garage'); $('tArena').onclick = () => setMode('arena'); $('tDrive').onclick = () => setMode('drive');
+$('tInf').onclick = () => setUnlimited(!DRIVE.unlimited);
+$('tBall').onclick = $('mBall').onclick = () => toggleBallCam();
+// in drive, clicked buttons give focus back so Space and Tab keep driving
+document.addEventListener('click', e => { if (state.mode === 'drive' && e.target.closest && e.target.closest('button')) e.target.closest('button').blur(); });
+$('teamBlue').onclick = () => { state.team = 'blue'; renderCustom(); showGarageCar(); };
+$('teamOrange').onclick = () => { state.team = 'orange'; renderCustom(); showGarageCar(); };
+$('tHit').onclick = () => { state.hit = !state.hit; applyToggles(); };
+$('tBoost').onclick = () => { state.boost = !state.boost; applyToggles(); };
+$('tSpin').onclick = () => { state.spin = !state.spin; applyToggles(); };
+$('tRot').onclick = () => { state.turn = !state.turn; controls.autoRotate = state.turn && state.mode === 'garage'; applyToggles(); };
+document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => flyTo(...CAMS[b.dataset.cam]));
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (state.mode === 'drive') {
+    if (DRIVE_KEYS.has(e.code)) e.preventDefault();
+    if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
+    held.add(e.code);
+    if (e.repeat) return;
+    sound.unlock();
+    if (e.code === 'Space') { tapJump = true; if (DRIVE.match && DRIVE.match.phase === 'replay') DRIVE.match.skipReplay(); }
+    else if (e.code === 'KeyC' || e.code === 'Tab') toggleBallCam();
+    else if (e.code === 'KeyR') resetBallSolo();
+    else if (e.code === 'KeyH') { state.hit = !state.hit; applyToggles(); }
+    else if (e.code === 'Escape') togglePause();
+    else if (/^Digit[1-4]$/.test(e.code)) pickCar(+e.code.slice(5) - 1);
+    return;
+  }
+  const k = e.key.toLowerCase();
+  if ('1234'.includes(k) && k.length === 1) pickCar(+k - 1);
+  else if (k === 't' && state.mode === 'garage') { state.team = state.team === 'blue' ? 'orange' : 'blue'; showGarageCar(); }
+  else if (k === 'h') { state.hit = !state.hit; applyToggles(); }
+  else if (k === 'b') { state.boost = !state.boost; applyToggles(); }
+  else if (k === 'g') setMode('garage'); else if (k === 'a') setMode('arena'); else if (k === 'd') setMode('drive');
+});
+addEventListener('keyup', e => { held.delete(e.code); if (state.mode === 'drive' && DRIVE_KEYS.has(e.code)) e.preventDefault(); });
+addEventListener('hashchange', () => { const m = location.hash.slice(1); if (m === 'garage' || m === 'arena' || m === 'drive') setMode(m, false); });
+controls.addEventListener('start', () => { fly = null; });
+
+// ---------- loop ----------
+const clock = new THREE.Clock();
+let paused = false;
+renderer.info.autoReset = false;
+function frame(dt, raw = dt) {
+  renderer.info.reset();
+  const t = clock.elapsedTime;
+  const spinW = list => list.forEach(w => { w.rotation.x += (w.name[7] === 'L' ? -1 : 1) * dt * 9; });
+  const flick = (list, off = 0) => list.forEach((f, i) => { const s = 0.6 + 0.12 * Math.sin(t * 38 + i * 2.1 + off) + 0.06 * Math.sin(t * 71 + i + off); f.scale.set(1, 1, s); });
+  const driving = state.mode === 'drive' && DRIVE.match;
+  if (state.mode === 'garage') { if (state.spin) spinW(gParts.wheels); if (state.boost) flick(gParts.flames); }
+  else if (driving) {
+    stepDrive(DRIVE.net ? Math.min(raw, 0.35) : dt); // online time follows the real clock, like the server's
+    syncDrive(dt); driveCamera(dt); carDetails(); fx.update(dt, camera, renderer.domElement.clientHeight || innerHeight);
+    const me = DRIVE.sim.cars[DRIVE.me], mv = me.body.linvel(), live = !DRIVE.paused && ['live', 'goal', 'setup', 'countdown'].includes(DRIVE.match.phase);
+    sound.update({ active: live && !me.demolished, speed: Math.hypot(mv.x, mv.y, mv.z), throttle: me.input ? me.input.throttle : 0, boosting: me.boosting, supersonic: me.supersonic, crowd: !DRIVE.match.mode.solo && state.mode === 'drive' });
+    orbs.forEach(q => { q.o.rotation.y += dt * 0.8; q.o.position.y = q.y + 0.25 * Math.sin(t * 1.6 + q.p); });
+  }
+  else {
+    arenaCars.forEach((a, k) => { if (state.spin) spinW(a.wheels); if (state.boost) flick(a.flames, k); });
+    orbs.forEach(q => { q.o.rotation.y += dt * 0.8; q.o.position.y = q.y + 0.25 * Math.sin(t * 1.6 + q.p); });
+  }
+  if (fly) { fly.t += dt / fly.dur; const e = fly.t >= 1 ? 1 : 1 - Math.pow(1 - fly.t, 3); camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e); if (fly.t >= 1) fly = null; }
+  if (!driving) controls.update();
+  if (state.mode !== 'garage' && map && map.userData.pads) map.userData.pads.sync();
+  if (state.mode === 'garage') renderer.render(gScene, camera); else composer.render(dt);
+}
+// graphics quality (Phase 9): resolution, bloom and how far small car details are drawn
+let QLEVEL = SET.quality === 'auto' ? autoQuality() : (QUALITY[SET.quality] ? SET.quality : 'high');
+function applyQuality() {
+  const Q = QUALITY[QLEVEL]; renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pixelRatio)); bloom.enabled = QLEVEL !== 'low';
+  renderer.setSize(innerWidth, innerHeight); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);
+}
+applyQuality();
+$('sQuality').value = SET.quality;
+$('sQuality').addEventListener('change', () => { SET.quality = $('sQuality').value; saveSettings(); QLEVEL = SET.quality === 'auto' ? autoQuality() : SET.quality; applyQuality(); });
+const frameWatch = new FrameWatch(ms => {
+  if (SET.quality !== 'auto' || QLEVEL === 'low') return;
+  QLEVEL = QLEVEL === 'high' ? 'medium' : 'low'; applyQuality(); toast(`Graphics set to ${QUALITY[QLEVEL].label} to keep play smooth`);
+});
+function carDetails() { // by distance: the full car, a simplified one-mesh car, then a coarser one (your own car is always full)
+  const Q = QUALITY[QLEVEL], dist = DRIVE.cars.map(a => camera.position.distanceTo(a.holder.position));
+  // at most one other car in full detail (the nearest), so a scrum by the ball cannot blow the draw-call budget
+  let nearest = -1; dist.forEach((d, i) => { if (i !== DRIVE.me && d <= Q.midDist && (nearest < 0 || d < dist[nearest])) nearest = i; });
+  for (const [i, a] of DRIVE.cars.entries()) {
+    if (!a.farMesh || !a.midMesh) continue;
+    const d = dist[i], lod = i === DRIVE.me || i === nearest ? 0 : d > Q.farDist ? 2 : 1;
+    if (lod !== a.lod) { a.lod = lod; for (const o of a.nearParts) o.visible = lod === 0; a.midMesh.visible = lod === 1; a.farMesh.visible = lod === 2; }
+  }
+}
+renderer.setAnimationLoop(() => { if (paused) return; const raw = clock.getDelta(); if (state.mode === 'drive' && DRIVE.match && !document.hidden) frameWatch.sample(raw * 1000); frame(Math.min(raw, 0.05), raw); });
+
+window.__arena = { quality: () => QLEVEL, state, camera, controls, renderer, setMode, pickCar, flyTo, CAMS, MY, get garageCar() { return gCurrent; }, get map() { return map; }, arenaCars, pause(v) { paused = v; }, frame, stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
+  // test hooks: drive without devices, and run the physics ahead without rendering
+  drive: { DRIVE, get sim() { return DRIVE.sim; }, get match() { return DRIVE.match; }, ensurePhysics, startMatch, toggleBallCam, setUnlimited, readInput, fx, sound, togglePause,
+    setInput(o) { DRIVE.override = o ? Object.assign({}, NO_INPUT, o) : null; },
+    // CPU cost of one 60 fps frame of play (physics, bots, match, visuals, camera, effects), without drawing
+    cpuFrame() { const t0 = performance.now(); stepDrive(1 / 60); syncDrive(1 / 60); driveCamera(1 / 60); fx.update(1 / 60, camera, innerHeight); return performance.now() - t0; },
+    simulate(seconds, fn) { const n = Math.round(seconds * K.hz); for (let i = 0; i < n; i++) tick(Object.assign({}, NO_INPUT, typeof fn === 'function' ? fn(i) : (fn || DRIVE.override || {}))); DRIVE.acc = 0; for (const a of DRIVE.cars) a.snap = true; DRIVE.ballSnap = true; if (DRIVE.match.phase !== 'replay') capture(false); DRIVE.camInit = false; } } };
+fit();
+const start = ['arena', 'drive'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'garage';
+state.mode = 'none';
+showGarageCar().then(() => setMode(start, false)).catch(e => fail('A car could not be built: ' + (e && e.message ? e.message : e)));
+}
+</script>
+</body>
+</html>

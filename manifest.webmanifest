@@ -1,0 +1,17 @@
+{
+  "name": "Car Soccer",
+  "short_name": "Car Soccer",
+  "description": "Rocket-car soccer in the browser: play bots, friends and ranked online.",
+  "start_url": "/#drive",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#05070d",
+  "theme_color": "#0b1020",
+  "categories": ["games", "sports"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

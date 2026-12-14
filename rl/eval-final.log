@@ -1,0 +1,24 @@
+== policy-500
+match 1 (learning bot blue): 2-1
+match 2 (learning bot orange): 1-0 after overtime
+match 3 (learning bot blue): 1-1 (unfinished)
+match 4 (learning bot orange): 0-4
+match 5 (learning bot blue): 0-1
+match 6 (learning bot orange): 0-1
+match 7 (learning bot blue): 1-0 after overtime
+match 8 (learning bot orange): 3-2 after overtime
+match 9 (learning bot blue): 0-1 after overtime
+match 10 (learning bot orange): 0-1 after overtime
+learning bot vs scripted:pro: won 4, lost 5, unfinished 1; goals 8-12; 99 s
+== policy-600
+match 1 (learning bot blue): 1-0
+match 2 (learning bot orange): 0-1
+match 3 (learning bot blue): 3-6
+match 4 (learning bot orange): 2-1 after overtime
+match 5 (learning bot blue): 0-1 after overtime
+match 6 (learning bot orange): 1-0
+match 7 (learning bot blue): 0-1
+match 8 (learning bot orange): 0-1 after overtime
+match 9 (learning bot blue): 2-1
+match 10 (learning bot orange): 0-1
+learning bot vs scripted:pro: won 4, lost 6, unfinished 0; goals 9-13; 97 s

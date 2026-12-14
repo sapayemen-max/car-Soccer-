@@ -1,0 +1,30 @@
+{
+  "name": "car-soccer",
+  "version": "0.9.0",
+  "description": "Car soccer in the browser: shared physics, bots, online play with accounts and ranked ratings",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "meshoptimizer": "^1.3.0",
+    "pg": "^8.23.1",
+    "three": "0.170.0",
+    "ws": "^8.23.2"
+  },
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node tools/test-sim.mjs && node tools/test-ball.mjs && MIN=5 SEEDS=1 node tools/test-match.mjs && MINUTES=1 node tools/test-net.mjs",
+    "train": "STAGE=ppo node rl/train.mjs",
+    "eval": "node rl/eval.mjs",
+    "review": "node tools/review.mjs",
+    "load-test": "node tools/load-test.mjs",
+    "test:accounts": "node tools/test-accounts.mjs",
+    "build:www": "node tools/build-www.mjs"
+  },
+  "devDependencies": {
+    "embedded-postgres": "^19.0.0-beta.20"
+  }
+}

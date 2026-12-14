@@ -1,0 +1,15 @@
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { createServer } from 'node:http';
+import { readFileSync, existsSync, statSync } from 'node:fs';
+import { extname, join } from 'node:path';
+const root = '/home/claude/arena/www';
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png' };
+const srv = createServer((req, res) => { const p = join(root, decodeURIComponent(req.url.split('?')[0])); if (!existsSync(p) || statSync(p).isDirectory()) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': types[extname(p)] || 'application/octet-stream' }); res.end(readFileSync(p)); }).listen(8806);
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 900, height: 500 } }); const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('requestfailed', r => { if (!/play\.example\.com/.test(r.url())) errs.push('failed ' + r.url()); });
+await page.goto('http://localhost:8806/index.html#drive');
+await page.waitForFunction(() => window.__arena && window.__arena.drive.match && !document.getElementById('menu').hidden, null, { timeout: 300000 }).catch(() => {});
+console.log('app bundle, no game server reachable: play menu', await page.evaluate(() => !!(window.__arena && window.__arena.drive.match)), '| online section hidden', await page.evaluate(() => document.getElementById('online').hidden));
+await page.click('#modeList [data-mode="duel"]'); await page.evaluate(() => window.__arena.drive.simulate(3, { throttle: 1 }));
+console.log('1v1 against a bot runs: phase', await page.evaluate(() => window.__arena.drive.match.phase), '| errors', errs.slice(0, 3));
+await browser.close(); srv.close();

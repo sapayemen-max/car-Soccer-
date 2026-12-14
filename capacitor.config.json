@@ -1,0 +1,9 @@
+{
+  "appId": "com.carsoccer.game",
+  "appName": "Car Soccer",
+  "webDir": "www",
+  "server": { "androidScheme": "https" },
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never" },
+  "plugins": { "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#05070d" } }
+}
