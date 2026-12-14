@@ -692,6 +692,7 @@ function startMatch(modeId) {
   for (const a of DRIVE.cars) a.snap = true; DRIVE.ballSnap = true; capture(false);
   DRIVE.hud = {}; $('goalBanner').hidden = true; $('results').hidden = true; $('menu').hidden = true; $('replayTag').hidden = true;
   info(state.car, 'blue'); applyLite();
+  if (touchUI.on && !DRIVE.touchTip) { DRIVE.touchTip = true; toast('Hold the stick to drive, slide it to steer, pull it back to reverse'); }
 }
 function bindCar(c, seat) {
   const lo = seat.loadout || null, src = getCar(seat.design, seat.team, lo), obj = src.clone(true), holder = new THREE.Group();
@@ -757,7 +758,14 @@ function readInput() {
   let steer = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0);
   let pitch = thr, roll = (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0);
   let jump = k('Space') || mouse.jump || touch.jump, boost = k('KeyB') || mouse.boost || touch.boost, slide = k('ShiftLeft') || k('ShiftRight') || touch.drift;
-  if (touch.active) { thr -= touch.y; steer += touch.x; pitch -= touch.y; }
+  // touch stick: holding it drives (full throttle) and its sideways part steers, so a turn no longer costs speed;
+  // pulled back it reverses. Steering is finer near the middle and full at 80% of the way out. In the air it pitches.
+  if (touch.active) {
+    const back = touch.y > 0.45 && touch.y > Math.abs(touch.x) * 0.8;
+    thr += back ? -1 : 1;
+    steer += Math.sign(touch.x) * Math.min(1, Math.abs(touch.x) / 0.8) ** 1.4;
+    pitch -= touch.y;
+  }
   const gp = pollPad();
   if (gp) { thr += gp.thr; steer += gp.x; pitch += gp.pitch; jump = jump || gp.jump; boost = boost || gp.boost; slide = slide || gp.slide; roll += gp.roll; }
   thr = clamp1(thr); steer = clamp1(steer); pitch = clamp1(pitch);
@@ -1443,20 +1451,23 @@ function frame(dt, raw = dt) {
   if (fly) { fly.t += dt / fly.dur; const e = fly.t >= 1 ? 1 : 1 - Math.pow(1 - fly.t, 3); camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e); if (fly.t >= 1) fly = null; }
   if (!driving) controls.update();
   if (state.mode !== 'garage' && map && map.userData.pads) map.userData.pads.sync();
-  if (state.mode === 'garage') renderer.render(gScene, camera); else composer.render(dt);
+  if (state.mode === 'garage') renderer.render(gScene, camera); else if (bloom.enabled) composer.render(dt); else renderer.render(aScene, camera);
 }
 // graphics quality (Phase 9): resolution, bloom and how far small car details are drawn
 let QLEVEL = SET.quality === 'auto' ? autoQuality() : (QUALITY[SET.quality] ? SET.quality : 'high');
-// Low graphics, for phones and weak GPUs: the stadium's 16 floodlight spots become one overhead light and a soft fill
-// (every lit pixel otherwise loops over all of them), clear-coat paint goes plain, and the trees outside the dome and
-// the dome's glass (a transparent layer over much of the screen) are not drawn. About 2.4x less drawing in a 3v3.
-const liteSun = new THREE.DirectionalLight('#fff6ea', 1.6), liteFill = new THREE.HemisphereLight('#cfd8ff', '#2a4a2a', 0.5);
-liteSun.position.set(0.25, 1, 0.15); liteSun.name = 'Lite_Sun'; liteFill.name = 'Lite_Fill'; liteSun.visible = liteFill.visible = false;
-aScene.add(liteSun, liteSun.target, liteFill);
+// Low graphics, for phones and weak GPUs: 4 of the stadium's 16 floodlight spots stay, each 4 times as bright (every
+// lit pixel otherwise loops over all of them; the pitch keeps the light it was made for), clear-coat paint goes plain,
+// and the trees outside the dome and the dome's glass (a transparent layer over much of the screen) are not drawn.
+const LITE_SPOTS = /^Flood_Spot_(02|06|10|14)$/;
 function applyLite() {
   const lite = QLEVEL === 'low';
-  liteSun.visible = liteFill.visible = lite;
-  if (map) map.traverse(o => { if (o.isSpotLight || /^Tree_\d+_Instances$/.test(o.name) || o.name === 'Arena_Glass') o.visible = !lite; });
+  if (map) map.traverse(o => {
+    if (o.isSpotLight) {
+      if (o.userData.intensity === undefined) o.userData.intensity = o.intensity;
+      const keep = LITE_SPOTS.test(o.name); o.visible = !lite || keep; o.intensity = o.userData.intensity * (lite && keep ? 4 : 1);
+    }
+    if (/^Tree_\d+_Instances$/.test(o.name) || o.name === 'Arena_Glass') o.visible = !lite;
+  });
   aScene.traverse(o => {
     if (!o.isMesh) return;
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {

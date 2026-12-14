@@ -56,7 +56,7 @@ game = patch(game, "let MAP_URL = '/_blob/96eb556e466dd5b4de03abb669fea18e';", "
 // can still raise it in the settings
 game = patch(game, "new THREE.WebGLRenderer({ antialias: true,", "new THREE.WebGLRenderer({ antialias: !PG.lowMem,");
 { const from = "SET.quality === 'auto' ? autoQuality() :", n = game.split(from).length - 1; if (n !== 2) throw new Error('autoQuality matched ' + n + ' times'); game = game.split(from).join("SET.quality === 'auto' ? (PG.lowMem ? 'low' : autoQuality()) :"); }
-game = patch(game, 'renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pixelRatio))', 'renderer.setPixelRatio(Math.min(devicePixelRatio, PG.lowMem ? Math.max(Q.pixelRatio, 1.5) : Q.pixelRatio))');
+game = patch(game, 'renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pixelRatio))', 'renderer.setPixelRatio(Math.min(devicePixelRatio, PG.lowMem ? Math.max(Q.pixelRatio, PG.mapFile === "meridian-dome-phone.glb" ? 1.25 : 1.5) : Q.pixelRatio))');
 // always open on the garage: after a crash Safari reloads the page, and a saved #drive would load the stadium at once
 game = patch(game, "const start = ['arena', 'drive'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'garage';", "const start = 'garage';");
 game = patch(game, 'const serverCheck = (async () => {', 'const serverCheck = PG.offline || (async () => {');

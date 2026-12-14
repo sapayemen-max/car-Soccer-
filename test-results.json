@@ -1,0 +1,248 @@
+[
+ {
+  "name": "Parks on four wheels at ride height",
+  "flag": true,
+  "pass": true,
+  "detail": "4 wheels down, body 0.4 cm from design height, drift 0.00 mm over 1 s"
+ },
+ {
+  "name": "Throttle accel from rest",
+  "measured": 47.79428601628169,
+  "expected": 47.59033469216073,
+  "err": 0.004285561878062465,
+  "pass": true,
+  "unit": "m/s²",
+  "tol": 0.02
+ },
+ {
+  "name": "Throttle curve at rest = 1600 uu/s²",
+  "measured": 48,
+  "expected": 48,
+  "err": 0,
+  "pass": true,
+  "unit": "m/s²",
+  "tol": 0.0001
+ },
+ {
+  "name": "Throttle-only top speed",
+  "measured": 42.2999877925223,
+  "expected": 42.3,
+  "err": 2.885928533184294e-7,
+  "pass": true,
+  "unit": "m/s",
+  "tol": 0.02
+ },
+ {
+  "name": "Boost accel (ground)",
+  "measured": 29.750061033984778,
+  "expected": 29.75001,
+  "err": 0.00000171542748316959,
+  "pass": true,
+  "unit": "m/s²",
+  "tol": 0.02
+ },
+ {
+  "name": "Max car speed",
+  "measured": 68.99995061997969,
+  "expected": 69,
+  "err": 7.156524683263131e-7,
+  "pass": true,
+  "unit": "m/s",
+  "tol": 0.02
+ },
+ {
+  "name": "Supersonic at top speed",
+  "flag": true,
+  "pass": true,
+  "detail": "supersonic=true at 69.0 m/s (on from 66.0)"
+ },
+ {
+  "name": "Boost used per second",
+  "measured": 33.30000000000041,
+  "expected": 33.3,
+  "err": 1.2375819421647391e-14,
+  "pass": true,
+  "unit": "/s",
+  "tol": 0.02
+ },
+ {
+  "name": "Braking decel",
+  "measured": 105.00000000175436,
+  "expected": 105,
+  "err": 1.670817558382017e-11,
+  "pass": true,
+  "unit": "m/s²",
+  "tol": 0.02
+ },
+ {
+  "name": "Coasting decel",
+  "measured": 15.74981689501297,
+  "expected": 15.75,
+  "err": 0.000011625713462250594,
+  "pass": true,
+  "unit": "m/s²",
+  "tol": 0.02
+ },
+ {
+  "name": "Gravity (free fall)",
+  "measured": 19.500029186407726,
+  "expected": 19.5,
+  "err": 0.0000014967388577538725,
+  "pass": true,
+  "unit": "m/s²",
+  "tol": 0.02
+ },
+ {
+  "name": "Jump impulse (first tick)",
+  "measured": 8.95209464430809,
+  "expected": 8.952093249999999,
+  "err": 1.5575218580381837e-7,
+  "pass": true,
+  "unit": "m/s",
+  "tol": 0.02
+ },
+ {
+  "name": "Full jump height (held 0.2 s)",
+  "measured": 6.941309452056885,
+  "expected": 6.977571482052924,
+  "err": 0.005196941384163405,
+  "pass": true,
+  "unit": "m",
+  "tol": 0.02
+ },
+ {
+  "name": "Double jump impulse",
+  "measured": 8.750012016296386,
+  "expected": 8.75001,
+  "err": 2.304336094178242e-7,
+  "pass": true,
+  "unit": "m/s",
+  "tol": 0.02
+ },
+ {
+  "name": "Forward dodge impulse",
+  "measured": 15.000000119447844,
+  "expected": 15,
+  "err": 7.963189574411445e-9,
+  "pass": true,
+  "unit": "m/s",
+  "tol": 0.03
+ },
+ {
+  "name": "No second jump after 1.25 s",
+  "flag": true,
+  "pass": true,
+  "detail": "pressed 1.40 s after the first jump, still 4.4 m up: vertical change -0.16 m/s"
+ },
+ {
+  "name": "Second jump inside 1.25 s",
+  "flag": true,
+  "pass": true,
+  "detail": "pressed 1.17 s after the first jump: vertical change 8.59 m/s"
+ },
+ {
+  "name": "Air pitch accel",
+  "measured": 12.463610126667223,
+  "expected": 12.463593901570833,
+  "err": 0.0000013017991855417414,
+  "pass": true,
+  "unit": "rad/s²",
+  "tol": 0.02
+ },
+ {
+  "name": "Air yaw accel",
+  "measured": 9.108025448497841,
+  "expected": 9.108010928070994,
+  "err": 0.0000015942478507502502,
+  "pass": true,
+  "unit": "rad/s²",
+  "tol": 0.02
+ },
+ {
+  "name": "Air roll accel",
+  "measured": 38.349574031178356,
+  "expected": 38.349519697141034,
+  "err": 0.0000014168114164605907,
+  "pass": true,
+  "unit": "rad/s²",
+  "tol": 0.02
+ },
+ {
+  "name": "Max angular speed",
+  "measured": 5.499999763739564,
+  "expected": 5.5,
+  "err": 4.2956442927985255e-8,
+  "pass": true,
+  "unit": "rad/s",
+  "tol": 0.02
+ },
+ {
+  "name": "Turn curvature at 10 m/s",
+  "measured": 0.1648964877666037,
+  "expected": 0.16511111098129233,
+  "err": 0.0012998714224201585,
+  "pass": true,
+  "unit": "1/m",
+  "tol": 0.02
+ },
+ {
+  "name": "Turn curvature at 30 m/s",
+  "measured": 0.07845603412718404,
+  "expected": 0.07833333435624215,
+  "err": 0.0015663800341228049,
+  "pass": true,
+  "unit": "1/m",
+  "tol": 0.02
+ },
+ {
+  "name": "Turn curvature at 60 m/s",
+  "measured": 0.03331407962745811,
+  "expected": 0.03333333369705739,
+  "err": 0.0005776220816755786,
+  "pass": true,
+  "unit": "1/m",
+  "tol": 0.02
+ },
+ {
+  "name": "Drives up the side wall",
+  "flag": true,
+  "pass": true,
+  "detail": "1.50 s on the wall with wheels down, highest point 45.3 m"
+ },
+ {
+  "name": "Wall to ceiling at full boost",
+  "flag": true,
+  "pass": true,
+  "detail": "0.51 s driving upside down on the roof, highest point 68.1 m"
+ },
+ {
+  "name": "Aerial: jump, nose up, boost",
+  "flag": true,
+  "pass": true,
+  "detail": "climbed to 62.5 m (goal crossbar 17.5 m, roof 68 m)"
+ },
+ {
+  "name": "Supersonic demolition",
+  "flag": true,
+  "pass": true,
+  "detail": "victim demolished at 4.96 s"
+ },
+ {
+  "name": "Demolition respawn time",
+  "measured": 2.9916666666668155,
+  "expected": 3,
+  "err": 0.002777777777728178,
+  "pass": true,
+  "unit": "s",
+  "tol": 0.02
+ },
+ {
+  "name": "Ball bounce restitution",
+  "measured": 0.6029239982941799,
+  "expected": 0.6,
+  "err": 0.00487333049029981,
+  "pass": true,
+  "unit": "",
+  "tol": 0.05
+ }
+]

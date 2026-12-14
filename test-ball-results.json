@@ -1,0 +1,210 @@
+[
+ {
+  "name": "Shot A, wall and floor: path vs reference",
+  "measured": 0.0012037764448846763,
+  "expected": 0,
+  "err": 0.0012037764448846763,
+  "pass": true,
+  "unit": "m max gap",
+  "tol": 0.1,
+  "abs": true
+ },
+ {
+  "name": "Shot A, wall and floor: bounce 1 (side wall)",
+  "flag": true,
+  "pass": true,
+  "detail": "at t=1.60 s, y=23.4 m: velocity off by 0.00%, spin off by 0.00% (spin now 2.85 rad/s)"
+ },
+ {
+  "name": "Shot A, wall and floor: bounce 2 (floor)",
+  "flag": true,
+  "pass": true,
+  "detail": "at t=2.81 s, y=3.2 m: velocity off by 0.00%, spin off by 0.00% (spin now 5.03 rad/s)"
+ },
+ {
+  "name": "Shot A, wall and floor: bounce 3 (floor)",
+  "flag": true,
+  "pass": true,
+  "detail": "at t=4.53 s, y=3.2 m: velocity off by 0.00%, spin off by 0.01% (spin now 4.89 rad/s)"
+ },
+ {
+  "name": "Shot A, wall and floor: bounce 4 (floor)",
+  "flag": true,
+  "pass": true,
+  "detail": "at t=5.53 s, y=3.2 m: velocity off by 0.01%, spin off by 0.01% (spin now 4.81 rad/s)"
+ },
+ {
+  "name": "Shot B, topspin drop: path vs reference",
+  "measured": 0.00160502580345819,
+  "expected": 0,
+  "err": 0.00160502580345819,
+  "pass": true,
+  "unit": "m max gap",
+  "tol": 0.1,
+  "abs": true
+ },
+ {
+  "name": "Shot B, topspin drop: bounce 1 (floor)",
+  "flag": true,
+  "pass": true,
+  "detail": "at t=0.97 s, y=3.2 m: velocity off by 0.00%, spin off by 0.00% (spin now 4.69 rad/s)"
+ },
+ {
+  "name": "Shot B, topspin drop: bounce 2 (floor)",
+  "flag": true,
+  "pass": true,
+  "detail": "at t=2.45 s, y=3.2 m: velocity off by 0.00%, spin off by 0.00% (spin now 4.54 rad/s)"
+ },
+ {
+  "name": "Shot B, topspin drop: bounce 3 (floor)",
+  "flag": true,
+  "pass": true,
+  "detail": "at t=3.33 s, y=3.2 m: velocity off by 0.01%, spin off by 0.01% (spin now 4.46 rad/s)"
+ },
+ {
+  "name": "Shot B, topspin drop: bounce 4 (floor)",
+  "flag": true,
+  "pass": true,
+  "detail": "at t=3.84 s, y=3.2 m: velocity off by 0.01%, spin off by 0.01% (spin now 4.41 rad/s)"
+ },
+ {
+  "name": "Shot C, backspin lob: path vs reference",
+  "measured": 0.0012446175441177979,
+  "expected": 0,
+  "err": 0.0012446175441177979,
+  "pass": true,
+  "unit": "m max gap",
+  "tol": 0.1,
+  "abs": true
+ },
+ {
+  "name": "Shot C, backspin lob: bounce 1 (floor)",
+  "flag": true,
+  "pass": true,
+  "detail": "at t=2.63 s, y=3.2 m: velocity off by 0.00%, spin off by 0.01% (spin now 2.94 rad/s)"
+ },
+ {
+  "name": "Shot C, backspin lob: bounce 2 (floor)",
+  "flag": true,
+  "pass": true,
+  "detail": "at t=4.17 s, y=3.2 m: velocity off by 0.00%, spin off by 0.00% (spin now 2.86 rad/s)"
+ },
+ {
+  "name": "Drop: rebound speed / landing speed",
+  "measured": 0.5998476519640893,
+  "expected": 0.6,
+  "err": 0.0002539133931844795,
+  "pass": true,
+  "unit": "",
+  "tol": 0.005,
+  "abs": false
+ },
+ {
+  "name": "Drop: rebound height vs reference",
+  "measured": 12.303236770629884,
+  "expected": 12.303121296173309,
+  "err": 0.000009385785427513971,
+  "pass": true,
+  "unit": "m",
+  "tol": 0.01,
+  "abs": false
+ },
+ {
+  "name": "Drop: rebound height / fall height",
+  "flag": true,
+  "pass": true,
+  "detail": "0.334 (0.36 without drag)"
+ },
+ {
+  "name": "Hit impulse size = rel. speed × curve",
+  "measured": 25.356509776115182,
+  "expected": 25.356509776115175,
+  "err": 2.8022103279742517e-16,
+  "pass": true,
+  "unit": "m/s",
+  "tol": 0.005,
+  "abs": false
+ },
+ {
+  "name": "Hit impulse factor at this speed",
+  "measured": 0.5994444097034504,
+  "expected": 0.59944440970345,
+  "err": 5.556260130148145e-16,
+  "pass": true,
+  "unit": "",
+  "tol": 0.005,
+  "abs": false
+ },
+ {
+  "name": "Hit impulse points through the ball",
+  "flag": true,
+  "pass": true,
+  "detail": "direction (-0.00, 0.31, 0.95); relative speed 42.3 m/s"
+ },
+ {
+  "name": "Head-on hit at throttle top speed",
+  "flag": true,
+  "pass": true,
+  "detail": "ball leaves at 57.6 m/s (1919 uu/s) from a 42.3 m/s car; 67.9 m/s two seconds on"
+ },
+ {
+  "name": "Never on two ticks in a row",
+  "flag": true,
+  "pass": true,
+  "detail": "2 extra impulse(s), gaps 2 ticks"
+ },
+ {
+  "name": "Pads read from the map",
+  "flag": true,
+  "pass": true,
+  "detail": "34 pads, 6 big, 28 small"
+ },
+ {
+  "name": "Every pad is taken when driven over",
+  "flag": true,
+  "pass": true,
+  "detail": "34 of 34 taken"
+ },
+ {
+  "name": "Big pads fill to 100, small pads add 12",
+  "flag": true,
+  "pass": true,
+  "detail": "big pads gave 80 from 20, small pads gave 12"
+ },
+ {
+  "name": "Every pad respawns on time",
+  "flag": true,
+  "pass": true,
+  "detail": "big pads back after 10.000 s, small after 4.000 s"
+ },
+ {
+  "name": "No pickup when full, outside the radius, or above the height",
+  "flag": true,
+  "pass": true,
+  "detail": "full tank: left; 0.4 m outside: left; 2.5 m up: left"
+ },
+ {
+  "name": "Goal in the blue net",
+  "flag": true,
+  "pass": true,
+  "detail": "on the line: no goal; rolled in: orange scores at z=-148.3 m, 18.6 m/s"
+ },
+ {
+  "name": "Shot over the blue bar does not count",
+  "flag": true,
+  "pass": true,
+  "detail": "deepest z 141.4 m, then back out at 23.7 m/s; no goal"
+ },
+ {
+  "name": "Goal in the orange net",
+  "flag": true,
+  "pass": true,
+  "detail": "on the line: no goal; rolled in: blue scores at z=148.3 m, 18.6 m/s"
+ },
+ {
+  "name": "Shot over the orange bar does not count",
+  "flag": true,
+  "pass": true,
+  "detail": "deepest z 141.4 m, then back out at 23.7 m/s; no goal"
+ }
+]
