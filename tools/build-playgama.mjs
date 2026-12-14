@@ -10,8 +10,11 @@ const TITLE = 'Car Soccer';
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
 for (const f of ['carFactory.js', 'sim.js', 'match.js', 'bots.js', 'brain.js', 'bot-policy.json', 'loadout.js', 'fx.js', 'audio.js', 'net.js', 'netclient.js', 'perf.js', 'meridian-dome.glb']) copyFileSync(root + f, out + f);
 copyFileSync(root + 'node_modules/@playgama/bridge/dist/playgama-bridge.js', out + 'playgama-bridge.js');
-const shrunk = await shrinkGlb(root + 'meridian-dome.glb', out + 'meridian-dome-mobile.glb', 0.5);
-console.log(`meridian-dome-mobile.glb: textures ${shrunk.texturesMB.map(Math.round).join(' -> ')} MB in graphics memory`);
+// smaller copies of the map for tablets (half-size textures) and phones (quarter size): iOS gives a tab little graphics memory
+for (const [name, scale] of [['meridian-dome-tablet.glb', 0.5], ['meridian-dome-phone.glb', 0.25]]) {
+  const r = await shrinkGlb(root + 'meridian-dome.glb', out + name, scale);
+  console.log(`${name}: textures ${r.texturesMB.map(Math.round).join(' -> ')} MB in graphics memory`);
+}
 writeFileSync(out + 'playgama-bridge-config.json', JSON.stringify({
   advertisement: { interstitial: { placementFallback: 'match_end', placements: [{ id: 'match_end' }, { id: 'menu' }] } },
 }, null, 2) + '\n');
@@ -48,11 +51,12 @@ html = html.slice(0, modStart) + '<script src="boot.js"></script>' + html.slice(
 // saves: Bridge storage (preloaded by boot.js into PG.store) instead of localStorage
 game = game.split('localStorage.').join('PG.store.');
 // no game server on Playgama: the map ships in the archive and nothing is fetched from elsewhere
-game = patch(game, "let MAP_URL = '/_blob/96eb556e466dd5b4de03abb669fea18e';", "let MAP_URL = PG.lowMem ? 'meridian-dome-mobile.glb' : 'meridian-dome.glb';");
+game = patch(game, "let MAP_URL = '/_blob/96eb556e466dd5b4de03abb669fea18e';", "let MAP_URL = PG.mapFile;");
 // phones and tablets: lighter graphics from the start (no multisampling, 1x resolution, no bloom or shadows); a player
 // can still raise it in the settings
 game = patch(game, "new THREE.WebGLRenderer({ antialias: true,", "new THREE.WebGLRenderer({ antialias: !PG.lowMem,");
 { const from = "SET.quality === 'auto' ? autoQuality() :", n = game.split(from).length - 1; if (n !== 2) throw new Error('autoQuality matched ' + n + ' times'); game = game.split(from).join("SET.quality === 'auto' ? (PG.lowMem ? 'low' : autoQuality()) :"); }
+game = patch(game, 'renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pixelRatio))', 'renderer.setPixelRatio(Math.min(devicePixelRatio, PG.lowMem ? Math.max(Q.pixelRatio, 1.5) : Q.pixelRatio))');
 // always open on the garage: after a crash Safari reloads the page, and a saved #drive would load the stadium at once
 game = patch(game, "const start = ['arena', 'drive'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'garage';", "const start = 'garage';");
 game = patch(game, 'const serverCheck = (async () => {', 'const serverCheck = PG.offline || (async () => {');
@@ -69,7 +73,7 @@ game = patch(game, "$('mExit').onclick = () => setMode('arena');", "$('mExit').o
 game = patch(game, "startMatch(b.dataset.mode); });", "startMatch(b.dataset.mode); PG.levelStarted(b.dataset.mode); });");
 // pause hooks for the platform: stop the frame loop and the physics
 // while paused nothing moves, but a resize or a turn of the phone clears the canvas: draw the frozen scene again then
-game = patch(game, 'renderer.setAnimationLoop(() => { if (paused) return;', "renderer.setAnimationLoop(() => { if (paused) return; if (PG.paused) { clock.getDelta(); if (PG.redraw) { PG.redraw = false; if (state.mode === 'garage') renderer.render(gScene, camera); else composer.render(0); } return; }");
+game = patch(game, '  if (paused) return;\n  if (glLost', "  if (paused) return;\n  if (PG.paused && !glLost) { clock.getDelta(); if (PG.redraw) { PG.redraw = false; try { if (state.mode === 'garage') renderer.render(gScene, camera); else composer.render(0); } catch (e) { } } return; }\n  if (glLost");
 // a start that fails shows its message instead of a page that stays hidden
 game = patch(game, "const fail = msg => { const e = $('err');", "const fail = msg => { document.documentElement.classList.remove('pg-boot'); const e = $('err');");
 // ready: the first car is on screen and can be played with

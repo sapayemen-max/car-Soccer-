@@ -38,7 +38,7 @@
   function msg(m) { try { if (ok) B.platform.sendMessage(m); } catch (e) { } }
 
   var PG = window.PG = {
-    store: store, paused: false, redraw: false, touch: false, lowMem: false, language: 'en',
+    store: store, paused: false, redraw: false, touch: false, lowMem: false, mapFile: 'meridian-dome.glb', language: 'en',
     offline: Promise.resolve(),
     progress: function (p) { try { if (ok) B.setGameLoadingProgress(p); } catch (e) { } },
     attachSound: function (s) {
@@ -78,6 +78,9 @@
     var iosLike = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (!ok && iosLike) PG.touch = true;
     PG.lowMem = PG.touch || iosLike;
+    // a phone (a small screen) gets the lightest map, a tablet the half-size one, a computer the original
+    var small = Math.min(screen.width, screen.height) < 600;
+    PG.mapFile = !PG.lowMem ? 'meridian-dome.glb' : small ? 'meridian-dome-phone.glb' : 'meridian-dome-tablet.glb';
     if (PG.touch) document.documentElement.classList.add('pg-touch');
     document.addEventListener('visibilitychange', function () { setPaused('hidden', document.hidden); PG.redraw = true; });
     addEventListener('resize', function () { PG.redraw = true; });

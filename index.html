@@ -344,10 +344,15 @@ view.appendChild(renderer.domElement);
 // the device can take the GPU back (low memory, a driver reset, a long time in the background). The browser usually
 // gives it back and three.js rebuilds what it drew; the environment maps are redrawn here. If it is not back soon,
 // say so and offer a reload instead of leaving a black screen.
-let glLostTimer = 0;
-renderer.domElement.addEventListener('webglcontextlost', () => { clearTimeout(glLostTimer); glLostTimer = setTimeout(() => { $('glLost').hidden = false; }, 5000); });
+// Nothing is drawn while it is gone (drawing then throws inside three.js). A second loss means the device is short of
+// memory, so the card comes at once.
+let glLostTimer = 0, glLost = false, glLosses = 0;
+renderer.domElement.addEventListener('webglcontextlost', () => {
+  glLost = true; glLosses++; clearTimeout(glLostTimer);
+  if (glLosses >= 2) $('glLost').hidden = false; else glLostTimer = setTimeout(() => { $('glLost').hidden = false; }, 5000);
+});
 renderer.domElement.addEventListener('webglcontextrestored', () => {
-  clearTimeout(glLostTimer); $('glLost').hidden = true;
+  glLost = false; clearTimeout(glLostTimer); if (glLosses < 2) $('glLost').hidden = true;
   for (const [sc, make] of [[gScene, studioEnv], [aScene, nightEnv]]) { const old = sc.environment; sc.environment = make(); if (old) old.dispose(); }
   fit();
 });
@@ -1463,7 +1468,15 @@ function carDetails() { // by distance: the full car, a simplified one-mesh car,
     if (lod !== a.lod) { a.lod = lod; for (const o of a.nearParts) o.visible = lod === 0; a.midMesh.visible = lod === 1; a.farMesh.visible = lod === 2; }
   }
 }
-renderer.setAnimationLoop(() => { if (paused) return; const raw = clock.getDelta(); if (state.mode === 'drive' && DRIVE.match && !document.hidden) frameWatch.sample(raw * 1000); frame(Math.min(raw, 0.05), raw); });
+// an exception thrown in here would stop three.js's loop for good (a frozen or black picture behind a working menu):
+// it is reported, at most every 10 seconds, and the next frame tries again
+let loopErrAt = -1e9;
+renderer.setAnimationLoop(() => {
+  if (paused) return;
+  if (glLost || renderer.getContext().isContextLost()) { clock.getDelta(); return; }
+  try { const raw = clock.getDelta(); if (state.mode === 'drive' && DRIVE.match && !document.hidden) frameWatch.sample(raw * 1000); frame(Math.min(raw, 0.05), raw); }
+  catch (e) { const now = performance.now(); if (now - loopErrAt > 10000) { loopErrAt = now; console.error(e); } }
+});
 
 window.__arena = { quality: () => QLEVEL, state, camera, controls, renderer, setMode, pickCar, flyTo, CAMS, MY, get garageCar() { return gCurrent; }, get map() { return map; }, arenaCars, pause(v) { paused = v; }, frame, stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
   // test hooks: drive without devices, and run the physics ahead without rendering
