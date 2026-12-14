@@ -27,6 +27,7 @@
   },
   "devDependencies": {
     "@playgama/bridge": "^2.5.3",
-    "embedded-postgres": "^19.0.0-beta.20"
+    "embedded-postgres": "^19.0.0-beta.20",
+    "sharp": "^0.35.6"
   }
 }

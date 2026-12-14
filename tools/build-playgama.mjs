@@ -4,11 +4,14 @@
 //   npm install && node tools/build-playgama.mjs
 import { mkdirSync, copyFileSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { shrinkGlb } from './shrink-glb.mjs';
 const root = new URL('..', import.meta.url).pathname, out = root + 'playgama/';
 const TITLE = 'Car Soccer';
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
 for (const f of ['carFactory.js', 'sim.js', 'match.js', 'bots.js', 'brain.js', 'bot-policy.json', 'loadout.js', 'fx.js', 'audio.js', 'net.js', 'netclient.js', 'perf.js', 'meridian-dome.glb']) copyFileSync(root + f, out + f);
 copyFileSync(root + 'node_modules/@playgama/bridge/dist/playgama-bridge.js', out + 'playgama-bridge.js');
+const shrunk = await shrinkGlb(root + 'meridian-dome.glb', out + 'meridian-dome-mobile.glb', 0.5);
+console.log(`meridian-dome-mobile.glb: textures ${shrunk.texturesMB.map(Math.round).join(' -> ')} MB in graphics memory`);
 writeFileSync(out + 'playgama-bridge-config.json', JSON.stringify({
   advertisement: { interstitial: { placementFallback: 'match_end', placements: [{ id: 'match_end' }, { id: 'menu' }] } },
 }, null, 2) + '\n');
@@ -45,7 +48,13 @@ html = html.slice(0, modStart) + '<script src="boot.js"></script>' + html.slice(
 // saves: Bridge storage (preloaded by boot.js into PG.store) instead of localStorage
 game = game.split('localStorage.').join('PG.store.');
 // no game server on Playgama: the map ships in the archive and nothing is fetched from elsewhere
-game = patch(game, "let MAP_URL = '/_blob/96eb556e466dd5b4de03abb669fea18e';", "let MAP_URL = 'meridian-dome.glb';");
+game = patch(game, "let MAP_URL = '/_blob/96eb556e466dd5b4de03abb669fea18e';", "let MAP_URL = PG.lowMem ? 'meridian-dome-mobile.glb' : 'meridian-dome.glb';");
+// phones and tablets: lighter graphics from the start (no multisampling, 1x resolution, no bloom or shadows); a player
+// can still raise it in the settings
+game = patch(game, "new THREE.WebGLRenderer({ antialias: true,", "new THREE.WebGLRenderer({ antialias: !PG.lowMem,");
+{ const from = "SET.quality === 'auto' ? autoQuality() :", n = game.split(from).length - 1; if (n !== 2) throw new Error('autoQuality matched ' + n + ' times'); game = game.split(from).join("SET.quality === 'auto' ? (PG.lowMem ? 'low' : autoQuality()) :"); }
+// always open on the garage: after a crash Safari reloads the page, and a saved #drive would load the stadium at once
+game = patch(game, "const start = ['arena', 'drive'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'garage';", "const start = 'garage';");
 game = patch(game, 'const serverCheck = (async () => {', 'const serverCheck = PG.offline || (async () => {');
 // touch controls follow the Bridge's device type, not the pointer
 game = patch(game, "const touchUI = { on: matchMedia('(pointer: coarse)').matches };", 'const touchUI = { on: PG.touch };');

@@ -38,7 +38,7 @@
   function msg(m) { try { if (ok) B.platform.sendMessage(m); } catch (e) { } }
 
   var PG = window.PG = {
-    store: store, paused: false, redraw: false, touch: false, language: 'en',
+    store: store, paused: false, redraw: false, touch: false, lowMem: false, language: 'en',
     offline: Promise.resolve(),
     progress: function (p) { try { if (ok) B.setGameLoadingProgress(p); } catch (e) { } },
     attachSound: function (s) {
@@ -64,7 +64,8 @@
   function start() {
     if (ok) {
       try { PG.language = B.platform.language || 'en'; } catch (e) { } // the game is in English, the fallback for every language
-      try { PG.touch = B.device.type === 'mobile' || B.device.type === 'tablet'; } catch (e) { }
+      // an iPad's Safari presents itself as a Mac, and the Bridge then reports a desktop: its OS check still says iOS
+      try { PG.touch = B.device.type === 'mobile' || B.device.type === 'tablet' || B.device.os === 'ios' || B.device.os === 'android'; } catch (e) { }
       try { platformAudio = B.platform.isAudioEnabled !== false; } catch (e) { }
       try {
         B.platform.on(B.EVENT_NAME.AUDIO_STATE_CHANGED, function (on) { platformAudio = !!on; applyAudio(); });
@@ -73,6 +74,10 @@
         if (B.advertisement.interstitialState === 'opened') setPaused('ad', true);
       } catch (e) { }
     }
+    // phones and tablets (iOS above all) give a tab far less graphics memory: a smaller map and lighter graphics
+    var iosLike = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (!ok && iosLike) PG.touch = true;
+    PG.lowMem = PG.touch || iosLike;
     if (PG.touch) document.documentElement.classList.add('pg-touch');
     document.addEventListener('visibilitychange', function () { setPaused('hidden', document.hidden); PG.redraw = true; });
     addEventListener('resize', function () { PG.redraw = true; });
